@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testHandler() http.Handler {
@@ -47,6 +48,7 @@ func TestHostedWebsite(t *testing.T) {
 		{"/app.css", "text/css; charset=utf-8", "[hidden]"},
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
 		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
+		{"/app.js", "application/javascript; charset=utf-8", "window.isSecureContext"},
 	}
 
 	for _, test := range tests {
@@ -61,6 +63,154 @@ func TestHostedWebsite(t *testing.T) {
 		}
 		if !strings.Contains(response.Body.String(), test.contains) {
 			t.Errorf("%s missing %q", test.path, test.contains)
+		}
+	}
+}
+
+func TestWebsiteAPIKeyVisibility(t *testing.T) {
+	t.Run("enabled", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		testHandler().ServeHTTP(response, request)
+
+		body := response.Body.String()
+		if !strings.Contains(body, `data-api-key-enabled="true"`) {
+			t.Fatal("website should be configured with API key enabled")
+		}
+		if strings.Contains(body, `class="key-panel hidden"`) {
+			t.Fatal("API key panel should be visible when API key authentication is enabled")
+		}
+	})
+
+	t.Run("disabled", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		New("", nil, WithAPIKeyEnabled(false)).Handler().ServeHTTP(response, request)
+
+		body := response.Body.String()
+		if !strings.Contains(body, `data-api-key-enabled="false"`) {
+			t.Fatal("website should be configured with API key disabled")
+		}
+		if !strings.Contains(body, `class="key-panel hidden"`) {
+			t.Fatal("API key panel should be hidden when API key authentication is disabled")
+		}
+	})
+}
+
+func TestAPIKeyIsNotPersisted(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/app.js", nil)
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+
+	if strings.Contains(response.Body.String(), "sessionStorage") {
+		t.Fatal("API key must not be stored in browser session storage")
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+
+	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=(self)" {
+		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=(self)")
+	}
+	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' data: blob:") {
+		t.Fatalf("unexpected Content-Security-Policy: %q", got)
+	}
+}
+
+func TestRateLimitPerIP(t *testing.T) {
+	server := New("test-api-key-123456", nil,
+		WithAPIKeyEnabled(false),
+		WithRateLimit(true, 2, time.Minute),
+	)
+	handler := server.Handler()
+
+	for i := 0; i < 2; i++ {
+		request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+		request.RemoteAddr = "198.51.100.10:4321"
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("allowed request %d got status %d", i+1, response.Code)
+		}
+	}
+
+	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	request.RemoteAddr = "198.51.100.10:4321"
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusTooManyRequests {
+		t.Fatalf("excess request got status %d, want %d", response.Code, http.StatusTooManyRequests)
+	}
+	if got := response.Header().Get("Retry-After"); got == "" {
+		t.Fatal("429 response should include Retry-After")
+	}
+	if got := response.Header().Get("X-RateLimit-Limit"); got != "2" {
+		t.Fatalf("X-RateLimit-Limit got %q, want 2", got)
+	}
+	if got := response.Header().Get("X-RateLimit-Remaining"); got != "0" {
+		t.Fatalf("X-RateLimit-Remaining got %q, want 0", got)
+	}
+	if !strings.Contains(response.Body.String(), "rate limit exceeded") {
+		t.Fatalf("unexpected 429 body: %s", response.Body.String())
+	}
+
+	otherIP := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	otherIP.RemoteAddr = "203.0.113.20:4321"
+	otherResponse := httptest.NewRecorder()
+	handler.ServeHTTP(otherResponse, otherIP)
+	if otherResponse.Code != http.StatusOK {
+		t.Fatalf("different IP got status %d, want %d", otherResponse.Code, http.StatusOK)
+	}
+}
+
+func TestRateLimitWindowReset(t *testing.T) {
+	now := time.Unix(1700000000, 0)
+	server := New("test-api-key-123456", nil,
+		WithAPIKeyEnabled(false),
+		WithRateLimit(true, 1, time.Minute),
+	)
+	server.rateLimiter.now = func() time.Time { return now }
+	handler := server.Handler()
+
+	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	request.RemoteAddr = "198.51.100.10:4321"
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("first request got status %d", response.Code)
+	}
+
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusTooManyRequests {
+		t.Fatalf("second request got status %d", response.Code)
+	}
+
+	now = now.Add(time.Minute)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("request after window reset got status %d", response.Code)
+	}
+}
+
+func TestRateLimitCanBeDisabled(t *testing.T) {
+	server := New("test-api-key-123456", nil,
+		WithAPIKeyEnabled(false),
+		WithRateLimit(false, 1, time.Second),
+	)
+	handler := server.Handler()
+
+	for i := 0; i < 3; i++ {
+		request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+		request.RemoteAddr = "198.51.100.10:4321"
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("request %d got status %d while rate limit was disabled", i+1, response.Code)
 		}
 	}
 }

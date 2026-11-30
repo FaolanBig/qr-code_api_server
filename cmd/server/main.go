@@ -47,6 +47,7 @@ func main() {
 			httpserver.WithLogoMaxBytes(cfg.LogoMaxBytes),
 			httpserver.WithOpenAPISpec(openAPISpec),
 			httpserver.WithCopyright(cfg.CopyrightText, cfg.CopyrightEnabled),
+			httpserver.WithRateLimit(cfg.RateLimitEnabled, cfg.RateLimitRequests, cfg.RateLimitWindow),
 		).Handler(),
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
