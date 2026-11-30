@@ -45,6 +45,7 @@ func main() {
 			httpserver.WithFallbackLogo(fallbackLogo),
 			httpserver.WithLogoMaxBytes(cfg.LogoMaxBytes),
 			httpserver.WithOpenAPISpec(openAPISpec),
+			httpserver.WithCopyright(cfg.CopyrightText, cfg.CopyrightEnabled),
 		).Handler(),
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,

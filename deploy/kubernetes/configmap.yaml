@@ -14,3 +14,5 @@ data:
   FALLBACK_LOGO_PATH: "/app/assets/fallback-logo.png"
   LOGO_MAX_BYTES: "1048576"
   OPENAPI_PATH: "/app/docs/openapi.yaml"
+  COPYRIGHT_ENABLED: "true"
+  COPYRIGHT_TEXT: "2026 Carl Öttinger"

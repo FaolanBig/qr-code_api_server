@@ -30,6 +30,39 @@ func TestListenAddressFromEnv(t *testing.T) {
 	}
 }
 
+func TestBoolFromEnv(t *testing.T) {
+	tests := []struct {
+		name     string
+		value    string
+		fallback bool
+		want     bool
+	}{
+		{name: "true", value: "true", fallback: false, want: true},
+		{name: "false", value: "false", fallback: true, want: false},
+		{name: "empty", value: "", fallback: true, want: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("COPYRIGHT_ENABLED", test.value)
+			got, err := boolFromEnv("COPYRIGHT_ENABLED", test.fallback)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != test.want {
+				t.Fatalf("got %t, want %t", got, test.want)
+			}
+		})
+	}
+}
+
+func TestBoolFromEnvRejectsInvalidValue(t *testing.T) {
+	t.Setenv("COPYRIGHT_ENABLED", "sometimes")
+	if _, err := boolFromEnv("COPYRIGHT_ENABLED", true); err == nil {
+		t.Fatal("expected invalid boolean to be rejected")
+	}
+}
+
 func TestListenAddressFromEnvRejectsInvalidValues(t *testing.T) {
 	for _, value := range []string{"0", "65536", "localhost", "localhost:not-a-port", "127.0.0.1:"} {
 		t.Run(value, func(t *testing.T) {
