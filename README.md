@@ -19,7 +19,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Kubernetes Deployment, Service, ConfigMap, and Secret example
 - Small, non-root container with a basic shell and `curl`
 - Public OpenAPI 3.1 specification at `/openapi.yaml`
-- Sleek interactive QR-code web studio hosted alongside the API at `/`
+- Sleek interactive QR-code web studio hosted alongside the API at `/` and publicly available at [Big QR Studio](https://qr-studio.bigvault.cloud/)
 
 ## Quick start
 
@@ -30,11 +30,13 @@ export API_KEY="replace-with-at-least-16-random-characters"
 go run ./cmd/server
 ```
 
-Open the hosted web interface:
+Open the hosted web interface locally:
 
 ```text
 http://localhost:8080/
 ```
+
+The deployed [Big QR Studio](https://qr-studio.bigvault.cloud/) uses the new public URL.
 
 Enter the configured API key in the web interface, choose a QR type, and generate or download it. Call the health endpoint:
 
