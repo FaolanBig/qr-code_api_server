@@ -29,6 +29,21 @@ When enabled, `API_KEY` must contain at least 16 characters. Authentication fail
 }
 ```
 
+## Rate limiting
+
+The server applies one fixed-window limit independently to every IP address. By default, an IP is allowed 60 requests per 60-second window across all HTTP routes. Configure `RATE_LIMIT_REQUESTS`, `RATE_LIMIT_WINDOW`, and `RATE_LIMIT_ENABLED`. When exceeded, the server responds with `429 Too Many Requests`, includes `Retry-After`, and returns:
+
+```json
+{
+  "error": {
+    "code": "Too Many Requests",
+    "message": "rate limit exceeded; retry later"
+  }
+}
+```
+
+The response also includes `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers. We reject excess requests with a clear `429` response rather than silently dropping connections because this makes client-side retry behavior observable and does not hide load-shedding failures.
+
 ## Common generation fields
 
 | Field | Type | Default | Description |

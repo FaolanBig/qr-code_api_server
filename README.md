@@ -14,6 +14,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Email, SMS, and geolocation QR codes as useful additional types
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
 - Optional API-key authentication via `X-API-Key` or `Authorization: Bearer`
+- Configurable fixed-window rate limiting with independent limits for every IP address
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
 - Kubernetes Deployment, Service, ConfigMap, and Secret example
 - Small, non-root container with a basic shell and `curl`
@@ -142,6 +143,9 @@ For complete request and response documentation, see [API documentation](docs/ap
 | `WRITE_TIMEOUT` | No | `10s` | HTTP write timeout |
 | `IDLE_TIMEOUT` | No | `60s` | HTTP keep-alive timeout |
 | `SHUTDOWN_TIMEOUT` | No | `15s` | Graceful shutdown timeout |
+| `RATE_LIMIT_ENABLED` | No | `true` | Enable the per-IP general rate limit |
+| `RATE_LIMIT_REQUESTS` | No | `60` | Maximum requests allowed per IP during each rate-limit window |
+| `RATE_LIMIT_WINDOW` | No | `1m` | Fixed rate-limit window duration |
 | `FALLBACK_LOGO_PATH` | No | `assets/fallback-logo.png` | PNG used when `show_logo=true` has no custom logo |
 | `LOGO_MAX_BYTES` | No | `1048576` | Maximum custom or fallback PNG size |
 | `OPENAPI_PATH` | No | `docs/openapi.yaml` | OpenAPI specification file served at `/openapi.yaml` |

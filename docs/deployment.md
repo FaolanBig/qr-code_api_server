@@ -87,6 +87,8 @@ For a read-only container, mount a writable `/tmp` only if needed. Logo decoding
 
 ## Network security
 
+The general rate limit is enabled by default: each IP may make 60 requests per 60-second window. Configure it with `RATE_LIMIT_ENABLED`, `RATE_LIMIT_REQUESTS`, and `RATE_LIMIT_WINDOW`; exceeding the limit returns `429 Too Many Requests` with `Retry-After` and `X-RateLimit-*` headers. This limit is applied independently in each server process and is therefore per replica unless traffic is governed consistently upstream.
+
 The example Service is ClusterIP-only. In production:
 
 1. Deploy an ingress or API gateway.

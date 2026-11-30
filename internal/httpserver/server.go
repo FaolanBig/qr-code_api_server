@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 
 	qr "github.com/FaolanBig/qr-code_api_server/internal/qrcode"
 	"github.com/go-chi/chi/v5"
@@ -31,6 +32,7 @@ type Server struct {
 	copyrightText    string
 	copyrightEnabled bool
 	logger           *slog.Logger
+	rateLimiter      *ipRateLimiter
 }
 
 func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
@@ -44,6 +46,7 @@ func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
 		copyrightText:    "2026 Carl Öttinger",
 		copyrightEnabled: true,
 		logger:           logger,
+		rateLimiter:      newIPRateLimiter(60, time.Minute),
 	}
 	for _, option := range options {
 		option(server)
@@ -79,6 +82,16 @@ func WithAPIKeyEnabled(enabled bool) ServerOption {
 	}
 }
 
+func WithRateLimit(enabled bool, requests int, window time.Duration) ServerOption {
+	return func(server *Server) {
+		if enabled && requests > 0 && window > 0 {
+			server.rateLimiter = newIPRateLimiter(requests, window)
+			return
+		}
+		server.rateLimiter = nil
+	}
+}
+
 func WithCopyright(text string, enabled bool) ServerOption {
 	return func(server *Server) {
 		if strings.TrimSpace(text) != "" {
@@ -91,6 +104,7 @@ func WithCopyright(text string, enabled bool) ServerOption {
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
+	r.Use(s.rateLimitMiddleware)
 	r.Use(middleware.RequestID)
 	r.Use(securityHeaders)
 	r.Use(requestLogger(s.logger))
