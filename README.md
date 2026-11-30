@@ -1,6 +1,6 @@
 # QR Code API Server — v2.0.1
 
-A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, protected by an API key, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
+A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, supports optional API-key protection, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
 
 ## Features
 
@@ -13,7 +13,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Number QR codes
 - Email, SMS, and geolocation QR codes as useful additional types
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
-- API-key authentication via `X-API-Key` or `Authorization: Bearer`
+- Optional API-key authentication via `X-API-Key` or `Authorization: Bearer`
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
 - Kubernetes Deployment, Service, ConfigMap, and Secret example
 - Small, non-root container with a basic shell and `curl`
@@ -88,7 +88,7 @@ The Compose configuration runs `ghcr.io/faolanbig/qr-code-api-server:latest` rea
 
 ## API overview
 
-Authentication applies to every `/api/v1/*` endpoint. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification. The hosted web interface calls the protected API endpoints locally and requires the configured API key.
+When `API_KEY_ENABLED=true`, authentication applies to every `/api/v1/*` endpoint. Set `API_KEY_ENABLED=false` to disable authentication. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification. The hosted web interface calls the API endpoints locally and uses the configured API key when authentication is enabled.
 
 ```text
 POST /api/v1/qr/url
@@ -135,7 +135,8 @@ For complete request and response documentation, see [API documentation](docs/ap
 
 | Variable | Required | Default | Description |
 |---|---:|---|---|
-| `API_KEY` | Yes | none | API key; at least 16 characters |
+| `API_KEY_ENABLED` | No | `true` | Set to `false` to disable API-key authentication |
+| `API_KEY` | When enabled | none | API key; at least 16 characters |
 | `LISTEN_ADDRESS` | No | `:8080` | HTTP listen address; port-only values such as `8080` or `80` are accepted |
 | `READ_TIMEOUT` | No | `10s` | HTTP read timeout |
 | `WRITE_TIMEOUT` | No | `10s` | HTTP write timeout |

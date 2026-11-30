@@ -253,11 +253,6 @@
     setLoading(false);
 
     const key = apiKeyInput.value.trim();
-    if (!key) {
-      setStatus("Enter and save an API key to generate", "error");
-      keyStatus.className = "status-dot error";
-      return;
-    }
 
     const missing = missingRequiredField();
     if (missing) {
@@ -278,9 +273,11 @@
     setStatus("Generating QR code…");
 
     try {
+      const headers = { "Content-Type": "application/json" };
+      if (key) headers["X-API-Key"] = key;
       const response = await fetch(`/api/v1/qr/${activeType}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-API-Key": key },
+        headers,
         body: JSON.stringify(values),
         signal: request.signal
       });

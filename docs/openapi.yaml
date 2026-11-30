@@ -4,12 +4,13 @@ info:
   version: "v2.0.1"
   description: |
     Stateless API for generating PNG QR codes. API generation endpoints accept
-    JSON or multipart/form-data, require an API key, and return the PNG directly
+    JSON or multipart/form-data, may optionally require an API key, and return the PNG directly
     in Base64 and data URI fields.
 servers:
   - url: /
     description: API server base path
 security:
+  - {}
   - ApiKeyHeader: []
   - BearerAuth: []
 tags:
@@ -284,7 +285,7 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: API key with at least 16 characters.
+      description: API key with at least 16 characters. Authentication is optional and is disabled when API_KEY_ENABLED=false.
     BearerAuth:
       type: http
       scheme: bearer

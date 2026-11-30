@@ -6,7 +6,7 @@ The machine-readable OpenAPI 3.1 specification is available publicly at `/openap
 
 ## Authentication
 
-Use one of these headers for every API endpoint except `/`, `/healthz`, `/readyz`, and `/openapi.yaml`:
+API-key authentication is enabled by default. Set `API_KEY_ENABLED=false` to allow every API endpoint without credentials. When enabled, use one of these headers:
 
 ```text
 X-API-Key: your-secret-api-key
@@ -18,7 +18,7 @@ or:
 Authorization: Bearer your-secret-api-key
 ```
 
-The API key must contain at least 16 characters. Authentication failures return `401 Unauthorized`:
+When enabled, `API_KEY` must contain at least 16 characters. Authentication failures return `401 Unauthorized`:
 
 ```json
 {

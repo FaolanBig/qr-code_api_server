@@ -24,6 +24,7 @@ type logoFields struct {
 
 type Server struct {
 	apiKey           string
+	apiKeyEnabled    bool
 	fallbackLogo     []byte
 	logoMaxBytes     int
 	openAPISpec      []byte
@@ -38,6 +39,7 @@ func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
 	}
 	server := &Server{
 		apiKey:           apiKey,
+		apiKeyEnabled:    true,
 		logoMaxBytes:     1024 * 1024,
 		copyrightText:    "2026 Carl Öttinger",
 		copyrightEnabled: true,
@@ -68,6 +70,12 @@ func WithLogoMaxBytes(maxBytes int) ServerOption {
 		if maxBytes > 0 {
 			server.logoMaxBytes = maxBytes
 		}
+	}
+}
+
+func WithAPIKeyEnabled(enabled bool) ServerOption {
+	return func(server *Server) {
+		server.apiKeyEnabled = enabled
 	}
 }
 

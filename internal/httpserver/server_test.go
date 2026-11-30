@@ -42,6 +42,7 @@ func TestHostedWebsite(t *testing.T) {
 		contains    string
 	}{
 		{"/", "text/html; charset=utf-8", "Big QR Studio"},
+		{"/", "text/html; charset=utf-8", "API key (optional)"},
 		{"/app.css", "text/css; charset=utf-8", ".app-shell"},
 		{"/app.css", "text/css; charset=utf-8", "[hidden]"},
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
@@ -111,6 +112,15 @@ func TestHealthAndReadinessArePublic(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Errorf("%s returned %d", path, response.Code)
 		}
+	}
+}
+
+func TestAPIKeyDisabled(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/", nil)
+	response := httptest.NewRecorder()
+	New("", nil, WithAPIKeyEnabled(false)).Handler().ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("got status %d, want 200", response.Code)
 	}
 }
 

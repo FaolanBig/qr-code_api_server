@@ -63,6 +63,36 @@ func TestBoolFromEnvRejectsInvalidValue(t *testing.T) {
 	}
 }
 
+func TestLoadAPIKeyConfiguration(t *testing.T) {
+	t.Run("disabled allows missing key", func(t *testing.T) {
+		t.Setenv("API_KEY_ENABLED", "false")
+		t.Setenv("API_KEY", "")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.APIKeyEnabled {
+			t.Fatal("API key should be disabled")
+		}
+	})
+
+	t.Run("enabled requires key", func(t *testing.T) {
+		t.Setenv("API_KEY_ENABLED", "true")
+		t.Setenv("API_KEY", "")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected missing API key to be rejected")
+		}
+	})
+
+	t.Run("enabled rejects short key", func(t *testing.T) {
+		t.Setenv("API_KEY_ENABLED", "true")
+		t.Setenv("API_KEY", "short")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected short API key to be rejected")
+		}
+	})
+}
+
 func TestListenAddressFromEnvRejectsInvalidValues(t *testing.T) {
 	for _, value := range []string{"0", "65536", "localhost", "localhost:not-a-port", "127.0.0.1:"} {
 		t.Run(value, func(t *testing.T) {
