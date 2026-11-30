@@ -13,6 +13,7 @@
   const copyButton = $("#copyButton");
   const apiKeyInput = $("#apiKey");
   const keyStatus = $("#keyStatus");
+  const apiKeyEnabled = document.body.dataset.apiKeyEnabled === "true";
 
   let activeType = "url";
   let currentDataUri = "";
@@ -252,7 +253,7 @@
     }
     setLoading(false);
 
-    const key = apiKeyInput.value.trim();
+    const key = apiKeyEnabled ? apiKeyInput.value.trim() : "";
 
     const missing = missingRequiredField();
     if (missing) {
@@ -457,11 +458,13 @@
   downloadButton.addEventListener("click", downloadQR);
   copyButton.addEventListener("click", copyQR);
 
-  const savedKey = sessionStorage.getItem("qrStudioApiKey");
-  if (savedKey) {
-    apiKeyInput.value = savedKey;
-    keyStatus.className = "status-dot online";
-    keyStatus.title = "API key saved for this tab";
+  if (apiKeyEnabled) {
+    const savedKey = sessionStorage.getItem("qrStudioApiKey");
+    if (savedKey) {
+      apiKeyInput.value = savedKey;
+      keyStatus.className = "status-dot online";
+      keyStatus.title = "API key saved for this tab";
+    }
   }
 
   renderForm();
