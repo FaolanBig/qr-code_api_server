@@ -342,15 +342,42 @@
     link.remove();
   }
 
+  function dataUriToBlob(dataUri) {
+    const separator = dataUri.indexOf(",");
+    if (separator < 0) throw new Error("Invalid QR image data");
+
+    const metadata = dataUri.slice(5, separator);
+    const mimeType = metadata.split(";")[0] || "image/png";
+    const binary = atob(dataUri.slice(separator + 1));
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    return new Blob([bytes], { type: mimeType });
+  }
+
   async function copyQR() {
     if (!currentDataUri) return;
+
+    if (window.isSecureContext === false) {
+      setStatus("Image copying requires HTTPS or localhost. Use Download PNG instead.", "error");
+      return;
+    }
+    if (!navigator.clipboard || typeof navigator.clipboard.write !== "function" || typeof window.ClipboardItem !== "function") {
+      setStatus("This browser does not support copying images. Use Download PNG instead.", "error");
+      return;
+    }
+
     try {
-      const response = await fetch(currentDataUri);
-      const blob = await response.blob();
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      const blob = dataUriToBlob(currentDataUri);
+      await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
       setStatus("QR code copied to clipboard", "success");
-    } catch (_) {
-      setStatus("Clipboard image copying is not supported here", "error");
+    } catch (error) {
+      if (error && error.name === "NotAllowedError") {
+        setStatus("Clipboard permission denied. Allow clipboard access or use Download PNG.", "error");
+      } else {
+        setStatus("Could not copy the QR image. Use Download PNG instead.", "error");
+      }
     }
   }
 

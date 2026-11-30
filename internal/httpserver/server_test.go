@@ -47,6 +47,7 @@ func TestHostedWebsite(t *testing.T) {
 		{"/app.css", "text/css; charset=utf-8", "[hidden]"},
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
 		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
+		{"/app.js", "application/javascript; charset=utf-8", "window.isSecureContext"},
 	}
 
 	for _, test := range tests {
@@ -62,6 +63,19 @@ func TestHostedWebsite(t *testing.T) {
 		if !strings.Contains(response.Body.String(), test.contains) {
 			t.Errorf("%s missing %q", test.path, test.contains)
 		}
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+
+	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=(self)" {
+		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=(self)")
+	}
+	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' data: blob:") {
+		t.Fatalf("unexpected Content-Security-Policy: %q", got)
 	}
 }
 
