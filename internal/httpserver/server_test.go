@@ -85,7 +85,7 @@ func TestWebsiteAPIKeyVisibility(t *testing.T) {
 	t.Run("disabled", func(t *testing.T) {
 		request := httptest.NewRequest(http.MethodGet, "/", nil)
 		response := httptest.NewRecorder()
-		New("", nil, WithAPIKeyEnabled(false)).Handler().ServeHTTP(response, request)
+		New("test-api-key-123456", nil, WithWebsiteAPIKeyEnabled(false)).Handler().ServeHTTP(response, request)
 
 		body := response.Body.String()
 		if !strings.Contains(body, `data-api-key-enabled="false"`) {
@@ -95,6 +95,36 @@ func TestWebsiteAPIKeyVisibility(t *testing.T) {
 			t.Fatal("API key panel should be hidden when API key authentication is disabled")
 		}
 	})
+}
+
+func TestWebsiteKeylessModeKeepsBareAPIProtected(t *testing.T) {
+	server := New("test-api-key-123456", nil, WithWebsiteAPIKeyEnabled(false))
+	handler := server.Handler()
+
+	bareRequest := httptest.NewRequest(http.MethodPost, "/api/v1/qr/url", strings.NewReader(`{"url":"https://example.com"}`))
+	bareRequest.Header.Set("Content-Type", "application/json")
+	bareResponse := httptest.NewRecorder()
+	handler.ServeHTTP(bareResponse, bareRequest)
+	if bareResponse.Code != http.StatusUnauthorized {
+		t.Fatalf("bare API got status %d, want 401", bareResponse.Code)
+	}
+
+	bareRequest = httptest.NewRequest(http.MethodPost, "/api/v1/qr/url", strings.NewReader(`{"url":"https://example.com"}`))
+	bareRequest.Header.Set("Content-Type", "application/json")
+	bareRequest.Header.Set("X-API-Key", "test-api-key-123456")
+	bareResponse = httptest.NewRecorder()
+	handler.ServeHTTP(bareResponse, bareRequest)
+	if bareResponse.Code != http.StatusOK {
+		t.Fatalf("valid bare API key got status %d", bareResponse.Code)
+	}
+
+	websiteRequest := httptest.NewRequest(http.MethodPost, "/website/api/v1/qr/url", strings.NewReader(`{"url":"https://example.com"}`))
+	websiteRequest.Header.Set("Content-Type", "application/json")
+	websiteResponse := httptest.NewRecorder()
+	handler.ServeHTTP(websiteResponse, websiteRequest)
+	if websiteResponse.Code != http.StatusOK {
+		t.Fatalf("website proxy got status %d: %s", websiteResponse.Code, websiteResponse.Body.String())
+	}
 }
 
 func TestAPIKeyIsNotPersisted(t *testing.T) {
@@ -265,10 +295,11 @@ func TestHealthAndReadinessArePublic(t *testing.T) {
 	}
 }
 
-func TestAPIKeyDisabled(t *testing.T) {
+func TestWebsiteModeDoesNotDisableBareAPIKey(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/", nil)
+	request.Header.Set("X-API-Key", "test-api-key-123456")
 	response := httptest.NewRecorder()
-	New("", nil, WithAPIKeyEnabled(false)).Handler().ServeHTTP(response, request)
+	New("test-api-key-123456", nil, WithWebsiteAPIKeyEnabled(false)).Handler().ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("got status %d, want 200", response.Code)
 	}

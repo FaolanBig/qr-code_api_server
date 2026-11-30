@@ -288,7 +288,7 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: API key with at least 16 characters. Authentication is optional and is disabled when API_KEY_ENABLED=false.
+      description: API key with at least 16 characters. Required for every /api/v1 endpoint; API_KEY_ENABLED=false only hides the key field from the hosted website.
     BearerAuth:
       type: http
       scheme: bearer

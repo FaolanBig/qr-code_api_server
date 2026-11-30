@@ -6,7 +6,7 @@ The machine-readable OpenAPI 3.1 specification is available publicly at `/openap
 
 ## Authentication
 
-API-key authentication is enabled by default. Set `API_KEY_ENABLED=false` to allow every API endpoint without credentials. When enabled, use one of these headers:
+The bare `/api/v1` API always requires an API key. `API_KEY_ENABLED=true` makes the hosted website collect the key; `API_KEY_ENABLED=false` hides the website key field and serves the website through a server-side keyless route instead. The setting does not disable authentication on `/api/v1`. Use one of these headers:
 
 ```text
 X-API-Key: your-secret-api-key
@@ -18,7 +18,7 @@ or:
 Authorization: Bearer your-secret-api-key
 ```
 
-When enabled, `API_KEY` must contain at least 16 characters. Authentication failures return `401 Unauthorized`:
+`API_KEY` is always required and must contain at least 16 characters. Authentication failures return `401 Unauthorized`:
 
 ```json
 {

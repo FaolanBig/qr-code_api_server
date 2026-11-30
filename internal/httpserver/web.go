@@ -25,7 +25,7 @@ func (s *Server) webIndex(w http.ResponseWriter, r *http.Request) {
 
 	apiKeyEnabled := []byte("false")
 	apiKeyPanelClass := []byte(" hidden")
-	if s.apiKeyEnabled {
+	if s.websiteAPIKeyEnabled {
 		apiKeyEnabled = []byte("true")
 		apiKeyPanelClass = []byte("")
 	}

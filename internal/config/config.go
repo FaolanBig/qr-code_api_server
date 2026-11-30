@@ -34,13 +34,11 @@ func Load() (Config, error) {
 	}
 
 	apiKey := strings.TrimSpace(os.Getenv("API_KEY"))
-	if apiKeyEnabled {
-		if apiKey == "" {
-			return Config{}, fmt.Errorf("API_KEY is required when API_KEY_ENABLED=true")
-		}
-		if len(apiKey) < 16 {
-			return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
-		}
+	if apiKey == "" {
+		return Config{}, fmt.Errorf("API_KEY is required")
+	}
+	if len(apiKey) < 16 {
+		return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
 	}
 
 	readTimeout, err := durationFromEnv("READ_TIMEOUT", 10*time.Second)

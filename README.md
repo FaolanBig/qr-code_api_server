@@ -13,7 +13,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Number QR codes
 - Email, SMS, and geolocation QR codes as useful additional types
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
-- Optional API-key authentication via `X-API-Key` or `Authorization: Bearer`
+- API-key protection for `/api/v1/*` via `X-API-Key` or `Authorization: Bearer`, with configurable key entry in the hosted website
 - Configurable fixed-window rate limiting with independent limits for every IP address
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
 - Kubernetes Deployment, Service, ConfigMap, and Secret example
@@ -91,7 +91,7 @@ The Compose configuration runs `ghcr.io/faolanbig/qr-code-api-server:latest` rea
 
 ## API overview
 
-When `API_KEY_ENABLED=true`, authentication applies to every `/api/v1/*` endpoint. Set `API_KEY_ENABLED=false` to disable authentication. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification. The hosted web interface calls the API endpoints locally and uses the configured API key when authentication is enabled.
+The bare `/api/v1/*` API always requires a valid API key. `API_KEY_ENABLED=true` makes the hosted web interface collect an API key and call `/api/v1/*`; `API_KEY_ENABLED=false` hides the key field and lets the website use a server-side website route, while `/api/v1/*` remains protected. `API_KEY` is always required and must contain at least 16 characters. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
 
 ```text
 POST /api/v1/qr/url
@@ -138,8 +138,8 @@ For complete request and response documentation, see [API documentation](docs/ap
 
 | Variable | Required | Default | Description |
 |---|---:|---|---|
-| `API_KEY_ENABLED` | No | `true` | Set to `false` to disable API-key authentication |
-| `API_KEY` | When enabled | none | API key; at least 16 characters |
+| `API_KEY_ENABLED` | No | `true` | Set to `false` to hide the key field and enable keyless website mode; does not disable `/api/v1` authentication |
+| `API_KEY` | Yes | none | API key; at least 16 characters |
 | `LISTEN_ADDRESS` | No | `:8080` | HTTP listen address; port-only values such as `8080` or `80` are accepted |
 | `READ_TIMEOUT` | No | `10s` | HTTP read timeout |
 | `WRITE_TIMEOUT` | No | `10s` | HTTP write timeout |

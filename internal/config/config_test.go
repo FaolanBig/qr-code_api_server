@@ -65,15 +65,23 @@ func TestBoolFromEnvRejectsInvalidValue(t *testing.T) {
 }
 
 func TestLoadAPIKeyConfiguration(t *testing.T) {
-	t.Run("disabled allows missing key", func(t *testing.T) {
+	t.Run("disabled website key still requires configured key", func(t *testing.T) {
 		t.Setenv("API_KEY_ENABLED", "false")
 		t.Setenv("API_KEY", "")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected missing API key to be rejected")
+		}
+	})
+
+	t.Run("disabled website key accepts server key", func(t *testing.T) {
+		t.Setenv("API_KEY_ENABLED", "false")
+		t.Setenv("API_KEY", "test-api-key-123456")
 		cfg, err := Load()
 		if err != nil {
 			t.Fatal(err)
 		}
 		if cfg.APIKeyEnabled {
-			t.Fatal("API key should be disabled")
+			t.Fatal("website API key entry should be disabled")
 		}
 	})
 
@@ -96,6 +104,7 @@ func TestLoadAPIKeyConfiguration(t *testing.T) {
 
 func TestLoadRateLimitConfiguration(t *testing.T) {
 	t.Setenv("API_KEY_ENABLED", "false")
+	t.Setenv("API_KEY", "test-api-key-123456")
 	t.Run("defaults", func(t *testing.T) {
 		t.Setenv("RATE_LIMIT_ENABLED", "")
 		t.Setenv("RATE_LIMIT_REQUESTS", "")

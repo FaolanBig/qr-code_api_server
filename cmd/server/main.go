@@ -42,7 +42,8 @@ func main() {
 		Handler: httpserver.New(
 			cfg.APIKey,
 			logger,
-			httpserver.WithAPIKeyEnabled(cfg.APIKeyEnabled),
+			httpserver.WithAPIKeyEnabled(true),
+			httpserver.WithWebsiteAPIKeyEnabled(cfg.APIKeyEnabled),
 			httpserver.WithFallbackLogo(fallbackLogo),
 			httpserver.WithLogoMaxBytes(cfg.LogoMaxBytes),
 			httpserver.WithOpenAPISpec(openAPISpec),
