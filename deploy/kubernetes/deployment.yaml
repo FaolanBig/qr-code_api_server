@@ -38,6 +38,7 @@ spec:
                 secretKeyRef:
                   name: qr-code-api
                   key: api-key
+                  optional: true
           resources:
             requests:
               cpu: 50m

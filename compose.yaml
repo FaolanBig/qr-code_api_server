@@ -9,7 +9,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      API_KEY: "${API_KEY:?Set API_KEY in the shell or in a .env file}"
+      API_KEY_ENABLED: "${API_KEY_ENABLED:-true}"
+      API_KEY: "${API_KEY:-}"
       LISTEN_ADDRESS: "${LISTEN_ADDRESS:-:8080}"
       READ_TIMEOUT: "${READ_TIMEOUT:-10s}"
       WRITE_TIMEOUT: "${WRITE_TIMEOUT:-10s}"
