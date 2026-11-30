@@ -12,6 +12,7 @@ import (
 type Config struct {
 	Address          string
 	APIKey           string
+	APIKeyEnabled    bool
 	FallbackLogoPath string
 	LogoMaxBytes     int
 	OpenAPIPath      string
@@ -24,12 +25,19 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	apiKey := strings.TrimSpace(os.Getenv("API_KEY"))
-	if apiKey == "" {
-		return Config{}, fmt.Errorf("API_KEY is required")
+	apiKeyEnabled, err := boolFromEnv("API_KEY_ENABLED", true)
+	if err != nil {
+		return Config{}, err
 	}
-	if len(apiKey) < 16 {
-		return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
+
+	apiKey := strings.TrimSpace(os.Getenv("API_KEY"))
+	if apiKeyEnabled {
+		if apiKey == "" {
+			return Config{}, fmt.Errorf("API_KEY is required when API_KEY_ENABLED=true")
+		}
+		if len(apiKey) < 16 {
+			return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
+		}
 	}
 
 	readTimeout, err := durationFromEnv("READ_TIMEOUT", 10*time.Second)
@@ -82,7 +90,7 @@ func Load() (Config, error) {
 	}
 
 	return Config{
-		Address: address, APIKey: apiKey,
+		Address: address, APIKey: apiKey, APIKeyEnabled: apiKeyEnabled,
 		FallbackLogoPath: fallbackLogoPath, LogoMaxBytes: logoMaxBytes, OpenAPIPath: openAPIPath,
 		CopyrightText: copyrightText, CopyrightEnabled: copyrightEnabled,
 		ReadTimeout: readTimeout, WriteTimeout: writeTimeout,
