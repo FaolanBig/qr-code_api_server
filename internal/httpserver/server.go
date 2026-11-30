@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 
 	qr "github.com/FaolanBig/qr-code_api_server/internal/qrcode"
 	"github.com/go-chi/chi/v5"
@@ -23,14 +24,16 @@ type logoFields struct {
 }
 
 type Server struct {
-	apiKey           string
-	apiKeyEnabled    bool
-	fallbackLogo     []byte
-	logoMaxBytes     int
-	openAPISpec      []byte
-	copyrightText    string
-	copyrightEnabled bool
-	logger           *slog.Logger
+	apiKey               string
+	apiKeyEnabled        bool
+	websiteAPIKeyEnabled bool
+	fallbackLogo         []byte
+	logoMaxBytes         int
+	openAPISpec          []byte
+	copyrightText        string
+	copyrightEnabled     bool
+	logger               *slog.Logger
+	rateLimiter          *ipRateLimiter
 }
 
 func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
@@ -38,12 +41,14 @@ func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
 		logger = slog.Default()
 	}
 	server := &Server{
-		apiKey:           apiKey,
-		apiKeyEnabled:    true,
-		logoMaxBytes:     1024 * 1024,
-		copyrightText:    "2026 Carl Öttinger",
-		copyrightEnabled: true,
-		logger:           logger,
+		apiKey:               apiKey,
+		apiKeyEnabled:        true,
+		websiteAPIKeyEnabled: true,
+		logoMaxBytes:         1024 * 1024,
+		copyrightText:        "2026 Carl Öttinger",
+		copyrightEnabled:     true,
+		logger:               logger,
+		rateLimiter:          newIPRateLimiter(60, time.Minute),
 	}
 	for _, option := range options {
 		option(server)
@@ -79,6 +84,22 @@ func WithAPIKeyEnabled(enabled bool) ServerOption {
 	}
 }
 
+func WithWebsiteAPIKeyEnabled(enabled bool) ServerOption {
+	return func(server *Server) {
+		server.websiteAPIKeyEnabled = enabled
+	}
+}
+
+func WithRateLimit(enabled bool, requests int, window time.Duration) ServerOption {
+	return func(server *Server) {
+		if enabled && requests > 0 && window > 0 {
+			server.rateLimiter = newIPRateLimiter(requests, window)
+			return
+		}
+		server.rateLimiter = nil
+	}
+}
+
 func WithCopyright(text string, enabled bool) ServerOption {
 	return func(server *Server) {
 		if strings.TrimSpace(text) != "" {
@@ -91,6 +112,7 @@ func WithCopyright(text string, enabled bool) ServerOption {
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
+	r.Use(s.rateLimitMiddleware)
 	r.Use(middleware.RequestID)
 	r.Use(securityHeaders)
 	r.Use(requestLogger(s.logger))
@@ -117,6 +139,23 @@ func (s *Server) Handler() http.Handler {
 		r.Post("/qr/sms", s.smsQR)
 		r.Post("/qr/geolocation", s.geolocationQR)
 	})
+
+	if !s.websiteAPIKeyEnabled {
+		// This route serves the keyless website mode; the bare /api/v1 routes
+		// continue to run through apiKeyMiddleware.
+		r.Route("/website/api/v1", func(r chi.Router) {
+			r.Post("/qr/url", s.urlQR)
+			r.Post("/qr/vcard", s.vcardQR)
+			r.Post("/qr/wifi", s.wifiQR)
+			r.Post("/qr/calendar", s.calendarQR)
+			r.Post("/qr/text", s.textQR)
+			r.Post("/qr/file", s.fileQR)
+			r.Post("/qr/number", s.numberQR)
+			r.Post("/qr/email", s.emailQR)
+			r.Post("/qr/sms", s.smsQR)
+			r.Post("/qr/geolocation", s.geolocationQR)
+		})
+	}
 	return r
 }
 
@@ -142,7 +181,7 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiIndex(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name":    "QR Code API",
-		"version": "v2.0.1",
+		"version": "v2.1.0",
 		"endpoints": []string{
 			"POST /api/v1/qr/url", "POST /api/v1/qr/vcard", "POST /api/v1/qr/wifi",
 			"POST /api/v1/qr/calendar", "POST /api/v1/qr/text", "POST /api/v1/qr/file",

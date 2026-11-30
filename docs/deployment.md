@@ -48,7 +48,7 @@ kubectl -n default create secret generic qr-code-api \
   --from-literal=api-key="replace-with-a-random-key-at-least-16-characters"
 ```
 
-Do not apply `secret.example.yaml` with a real cluster. Replace the placeholder before applying it manually or omit it from Kustomize. API-key authentication is enabled by the default `API_KEY_ENABLED=true` ConfigMap value. Set it to `false` to run without credentials and omit the Secret; set it back to `true` and provide a key of at least 16 characters for authentication.
+Do not apply `secret.example.yaml` with a real cluster. Replace the placeholder before applying it manually. `API_KEY` is always required and must contain at least 16 characters. The default `API_KEY_ENABLED=true` ConfigMap value makes the hosted website collect the API key. Set it to `false` to hide the key field and use the server-side website route; `/api/v1/*` remains API-key protected.
 
 Apply configuration and workloads:
 
@@ -86,6 +86,8 @@ The server validates the fallback PNG and fails startup if it is missing or inva
 For a read-only container, mount a writable `/tmp` only if needed. Logo decoding does not write logo files or temporary data.
 
 ## Network security
+
+The general rate limit is enabled by default: each IP may make 60 requests per 60-second window. Configure it with `RATE_LIMIT_ENABLED`, `RATE_LIMIT_REQUESTS`, and `RATE_LIMIT_WINDOW`; exceeding the limit returns `429 Too Many Requests` with `Retry-After` and `X-RateLimit-*` headers. This limit is applied independently in each server process and is therefore per replica unless traffic is governed consistently upstream.
 
 The example Service is ClusterIP-only. In production:
 

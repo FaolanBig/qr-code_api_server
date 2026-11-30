@@ -1,4 +1,4 @@
-# QR Code API Server — v2.0.1
+# QR Code API Server — v2.1.0
 
 A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, supports optional API-key protection, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
 
@@ -13,12 +13,13 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Number QR codes
 - Email, SMS, and geolocation QR codes as useful additional types
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
-- Optional API-key authentication via `X-API-Key` or `Authorization: Bearer`
+- API-key protection for `/api/v1/*` via `X-API-Key` or `Authorization: Bearer`, with configurable key entry in the hosted website
+- Configurable fixed-window rate limiting with independent limits for every IP address
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
 - Kubernetes Deployment, Service, ConfigMap, and Secret example
 - Small, non-root container with a basic shell and `curl`
 - Public OpenAPI 3.1 specification at `/openapi.yaml`
-- Sleek interactive QR-code web studio hosted alongside the API at `/`
+- Sleek interactive QR-code web studio hosted alongside the API at `/` and publicly available at [Big QR Studio](https://qr-studio.bigvault.cloud/)
 
 ## Quick start
 
@@ -29,11 +30,13 @@ export API_KEY="replace-with-at-least-16-random-characters"
 go run ./cmd/server
 ```
 
-Open the hosted web interface:
+Open the hosted web interface locally:
 
 ```text
 http://localhost:8080/
 ```
+
+The deployed [Big QR Studio](https://qr-studio.bigvault.cloud/) uses the new public URL.
 
 Enter the configured API key in the web interface, choose a QR type, and generate or download it. Call the health endpoint:
 
@@ -88,7 +91,7 @@ The Compose configuration runs `ghcr.io/faolanbig/qr-code-api-server:latest` rea
 
 ## API overview
 
-When `API_KEY_ENABLED=true`, authentication applies to every `/api/v1/*` endpoint. Set `API_KEY_ENABLED=false` to disable authentication. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification. The hosted web interface calls the API endpoints locally and uses the configured API key when authentication is enabled.
+The bare `/api/v1/*` API always requires a valid API key. `API_KEY_ENABLED=true` makes the hosted web interface collect an API key and call `/api/v1/*`; `API_KEY_ENABLED=false` hides the key field and lets the website use a server-side website route, while `/api/v1/*` remains protected. `API_KEY` is always required and must contain at least 16 characters. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
 
 ```text
 POST /api/v1/qr/url
@@ -129,19 +132,22 @@ Successful responses contain the generated PNG inside the JSON response:
 }
 ```
 
-For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.0.1.md](docs/releases/v2.0.1.md).
+For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.1.0.md](docs/releases/v2.1.0.md).
 
 ## Configuration
 
 | Variable | Required | Default | Description |
 |---|---:|---|---|
-| `API_KEY_ENABLED` | No | `true` | Set to `false` to disable API-key authentication |
-| `API_KEY` | When enabled | none | API key; at least 16 characters |
+| `API_KEY_ENABLED` | No | `true` | Set to `false` to hide the key field and enable keyless website mode; does not disable `/api/v1` authentication |
+| `API_KEY` | Yes | none | API key; at least 16 characters |
 | `LISTEN_ADDRESS` | No | `:8080` | HTTP listen address; port-only values such as `8080` or `80` are accepted |
 | `READ_TIMEOUT` | No | `10s` | HTTP read timeout |
 | `WRITE_TIMEOUT` | No | `10s` | HTTP write timeout |
 | `IDLE_TIMEOUT` | No | `60s` | HTTP keep-alive timeout |
 | `SHUTDOWN_TIMEOUT` | No | `15s` | Graceful shutdown timeout |
+| `RATE_LIMIT_ENABLED` | No | `true` | Enable the per-IP general rate limit |
+| `RATE_LIMIT_REQUESTS` | No | `60` | Maximum requests allowed per IP during each rate-limit window |
+| `RATE_LIMIT_WINDOW` | No | `1m` | Fixed rate-limit window duration |
 | `FALLBACK_LOGO_PATH` | No | `assets/fallback-logo.png` | PNG used when `show_logo=true` has no custom logo |
 | `LOGO_MAX_BYTES` | No | `1048576` | Maximum custom or fallback PNG size |
 | `OPENAPI_PATH` | No | `docs/openapi.yaml` | OpenAPI specification file served at `/openapi.yaml` |

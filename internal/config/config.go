@@ -10,18 +10,21 @@ import (
 )
 
 type Config struct {
-	Address          string
-	APIKey           string
-	APIKeyEnabled    bool
-	FallbackLogoPath string
-	LogoMaxBytes     int
-	OpenAPIPath      string
-	CopyrightText    string
-	CopyrightEnabled bool
-	ReadTimeout      time.Duration
-	WriteTimeout     time.Duration
-	IdleTimeout      time.Duration
-	ShutdownTimeout  time.Duration
+	Address           string
+	APIKey            string
+	APIKeyEnabled     bool
+	FallbackLogoPath  string
+	LogoMaxBytes      int
+	OpenAPIPath       string
+	CopyrightText     string
+	CopyrightEnabled  bool
+	ReadTimeout       time.Duration
+	WriteTimeout      time.Duration
+	IdleTimeout       time.Duration
+	ShutdownTimeout   time.Duration
+	RateLimitEnabled  bool
+	RateLimitRequests int
+	RateLimitWindow   time.Duration
 }
 
 func Load() (Config, error) {
@@ -31,13 +34,11 @@ func Load() (Config, error) {
 	}
 
 	apiKey := strings.TrimSpace(os.Getenv("API_KEY"))
-	if apiKeyEnabled {
-		if apiKey == "" {
-			return Config{}, fmt.Errorf("API_KEY is required when API_KEY_ENABLED=true")
-		}
-		if len(apiKey) < 16 {
-			return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
-		}
+	if apiKey == "" {
+		return Config{}, fmt.Errorf("API_KEY is required")
+	}
+	if len(apiKey) < 16 {
+		return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
 	}
 
 	readTimeout, err := durationFromEnv("READ_TIMEOUT", 10*time.Second)
@@ -89,12 +90,30 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	rateLimitEnabled, err := boolFromEnv("RATE_LIMIT_ENABLED", true)
+	if err != nil {
+		return Config{}, err
+	}
+	rateLimitRequests, err := intFromEnv("RATE_LIMIT_REQUESTS", 60)
+	if err != nil {
+		return Config{}, err
+	}
+	if rateLimitRequests < 1 {
+		return Config{}, fmt.Errorf("RATE_LIMIT_REQUESTS must be greater than zero")
+	}
+	rateLimitWindow, err := durationFromEnv("RATE_LIMIT_WINDOW", time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		Address: address, APIKey: apiKey, APIKeyEnabled: apiKeyEnabled,
 		FallbackLogoPath: fallbackLogoPath, LogoMaxBytes: logoMaxBytes, OpenAPIPath: openAPIPath,
 		CopyrightText: copyrightText, CopyrightEnabled: copyrightEnabled,
 		ReadTimeout: readTimeout, WriteTimeout: writeTimeout,
 		IdleTimeout: idleTimeout, ShutdownTimeout: shutdownTimeout,
+		RateLimitEnabled: rateLimitEnabled, RateLimitRequests: rateLimitRequests,
+		RateLimitWindow: rateLimitWindow,
 	}, nil
 }
 

@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: QR Code API
-  version: "v2.0.1"
+  version: "v2.1.0"
   description: |
     Stateless API for generating PNG QR codes. API generation endpoints accept
     JSON or multipart/form-data, may optionally require an API key, and return the PNG directly
-    in Base64 and data URI fields.
+    in Base64 and data URI fields. A configurable fixed-window rate limit applies
+    independently to every IP address; excess requests return 429 Too Many Requests.
 servers:
   - url: /
     description: API server base path
@@ -69,6 +70,8 @@ paths:
                 $ref: "#/components/schemas/APIIndex"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/qr/url:
     post:
       tags: [QR Codes]
@@ -285,7 +288,7 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: API key with at least 16 characters. Authentication is optional and is disabled when API_KEY_ENABLED=false.
+      description: API key with at least 16 characters. Required for every /api/v1 endpoint; API_KEY_ENABLED=false only hides the key field from the hosted website.
     BearerAuth:
       type: http
       scheme: bearer
@@ -318,7 +321,7 @@ components:
           type: string
         version:
           type: string
-          enum: [v2.0.1]
+          enum: [v2.1.0]
         endpoints:
           type: array
           items:
@@ -637,6 +640,29 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     Unauthorized:
       description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    TooManyRequests:
+      description: The IP address exceeded the configured fixed-window rate limit
+      headers:
+        Retry-After:
+          description: Seconds until the current rate-limit window resets
+          schema:
+            type: integer
+        X-RateLimit-Limit:
+          description: Maximum requests allowed for the current window
+          schema:
+            type: integer
+        X-RateLimit-Remaining:
+          description: Remaining requests for the current window
+          schema:
+            type: integer
+        X-RateLimit-Reset:
+          description: Unix timestamp when the current window resets
+          schema:
+            type: integer
       content:
         application/json:
           schema:
