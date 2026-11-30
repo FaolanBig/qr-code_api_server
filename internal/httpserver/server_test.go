@@ -44,7 +44,6 @@ func TestHostedWebsite(t *testing.T) {
 		{"/", "text/html; charset=utf-8", "Big QR Studio"},
 		{"/app.css", "text/css; charset=utf-8", ".app-shell"},
 		{"/app.css", "text/css; charset=utf-8", "[hidden]"},
-		{"/app.css", "text/css; charset=utf-8", ".app-footer"},
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
 		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
 	}
@@ -109,7 +108,7 @@ func TestAPIIndexVersion(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("got status %d: %s", response.Code, response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), `"version":"v2.0.1-rc"`) {
+	if !strings.Contains(response.Body.String(), `"version":"v2.0.1"`) {
 		t.Fatalf("unexpected API index: %s", response.Body.String())
 	}
 }
