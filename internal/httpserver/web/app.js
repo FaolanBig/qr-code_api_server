@@ -438,15 +438,14 @@
   $("#saveKey").addEventListener("click", () => {
     const key = apiKeyInput.value.trim();
     if (!key) {
-      sessionStorage.removeItem("qrStudioApiKey");
       keyStatus.className = "status-dot";
+      keyStatus.title = "No API key entered";
       setStatus("API key cleared", "error");
       return;
     }
-    sessionStorage.setItem("qrStudioApiKey", key);
     keyStatus.className = "status-dot online";
-    keyStatus.title = "API key saved for this tab";
-    setStatus("API key saved — ready to generate", "success");
+    keyStatus.title = "API key ready for this page";
+    setStatus("API key ready — generate a QR code", "success");
     generate(false);
   });
 
@@ -458,13 +457,8 @@
   downloadButton.addEventListener("click", downloadQR);
   copyButton.addEventListener("click", copyQR);
 
-  if (apiKeyEnabled) {
-    const savedKey = sessionStorage.getItem("qrStudioApiKey");
-    if (savedKey) {
-      apiKeyInput.value = savedKey;
-      keyStatus.className = "status-dot online";
-      keyStatus.title = "API key saved for this tab";
-    }
+  if (!apiKeyEnabled) {
+    apiKeyInput.value = "";
   }
 
   renderForm();

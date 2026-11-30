@@ -96,6 +96,16 @@ func TestWebsiteAPIKeyVisibility(t *testing.T) {
 	})
 }
 
+func TestAPIKeyIsNotPersisted(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/app.js", nil)
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+
+	if strings.Contains(response.Body.String(), "sessionStorage") {
+		t.Fatal("API key must not be stored in browser session storage")
+	}
+}
+
 func TestSecurityHeaders(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	response := httptest.NewRecorder()
