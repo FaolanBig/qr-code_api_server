@@ -7,7 +7,7 @@
   <title>Big QR Studio</title>
   <link rel="stylesheet" href="/app.css">
 </head>
-<body>
+<body data-api-key-enabled="{{API_KEY_ENABLED}}">
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
@@ -37,11 +37,11 @@
         <button class="type-button" data-type="file" type="button"><span class="type-icon">⇧</span><span>Small file</span></button>
       </nav>
 
-      <div class="key-panel">
-        <div class="key-heading"><span>API key (optional)</span><span id="keyStatus" class="status-dot" title="No API key saved"></span></div>
+      <div class="key-panel{{API_KEY_PANEL_CLASS}}">
+        <div class="key-heading"><span>API key (optional)</span><span id="keyStatus" class="status-dot" title="No API key entered"></span></div>
         <div class="key-row">
           <input id="apiKey" type="password" autocomplete="current-password" placeholder="Enter API key" aria-label="API key">
-          <button id="saveKey" type="button" title="Save API key">Save</button>
+          <button id="saveKey" type="button" title="Use API key">Use</button>
         </div>
       </div>
     </aside>
