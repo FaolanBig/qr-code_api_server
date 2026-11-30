@@ -149,6 +149,8 @@ For complete request and response documentation, see [API documentation](docs/ap
 
 Copy `.env.example` when preparing local environment configuration. `.env` is not loaded automatically; export the variables or use your process manager/container platform.
 
+> **Copyright notice:** The copyright notice must not be changed to another person's or organization's name without permission from me, Carl Öttinger, the copyright holder of this repository.
+
 ## Kubernetes
 
 Create a Secret first rather than deploying the checked-in placeholder value:
