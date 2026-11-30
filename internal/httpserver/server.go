@@ -23,18 +23,28 @@ type logoFields struct {
 }
 
 type Server struct {
-	apiKey       string
-	fallbackLogo []byte
-	logoMaxBytes int
-	openAPISpec  []byte
-	logger       *slog.Logger
+	apiKey           string
+	apiKeyEnabled    bool
+	fallbackLogo     []byte
+	logoMaxBytes     int
+	openAPISpec      []byte
+	copyrightText    string
+	copyrightEnabled bool
+	logger           *slog.Logger
 }
 
 func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	server := &Server{apiKey: apiKey, logoMaxBytes: 1024 * 1024, logger: logger}
+	server := &Server{
+		apiKey:           apiKey,
+		apiKeyEnabled:    true,
+		logoMaxBytes:     1024 * 1024,
+		copyrightText:    "2026 Carl Öttinger",
+		copyrightEnabled: true,
+		logger:           logger,
+	}
 	for _, option := range options {
 		option(server)
 	}
@@ -63,6 +73,21 @@ func WithLogoMaxBytes(maxBytes int) ServerOption {
 	}
 }
 
+func WithAPIKeyEnabled(enabled bool) ServerOption {
+	return func(server *Server) {
+		server.apiKeyEnabled = enabled
+	}
+}
+
+func WithCopyright(text string, enabled bool) ServerOption {
+	return func(server *Server) {
+		if strings.TrimSpace(text) != "" {
+			server.copyrightText = strings.TrimSpace(text)
+		}
+		server.copyrightEnabled = enabled
+	}
+}
+
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
@@ -71,6 +96,9 @@ func (s *Server) Handler() http.Handler {
 	r.Use(requestLogger(s.logger))
 	r.Use(middleware.Recoverer)
 
+	r.Get("/", s.webIndex)
+	r.Get("/app.css", s.webStyles)
+	r.Get("/app.js", s.webScript)
 	r.Get("/healthz", s.health)
 	r.Get("/readyz", s.ready)
 	r.Get("/openapi.yaml", s.openAPI)
@@ -114,7 +142,7 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiIndex(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name":    "QR Code API",
-		"version": "v1",
+		"version": "v2.0.1",
 		"endpoints": []string{
 			"POST /api/v1/qr/url", "POST /api/v1/qr/vcard", "POST /api/v1/qr/wifi",
 			"POST /api/v1/qr/calendar", "POST /api/v1/qr/text", "POST /api/v1/qr/file",

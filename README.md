@@ -1,6 +1,6 @@
-# QR Code API Server
+# QR Code API Server — v2.0.1
 
-A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, protected by an API key, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
+A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, supports optional API-key protection, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
 
 ## Features
 
@@ -13,11 +13,12 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Number QR codes
 - Email, SMS, and geolocation QR codes as useful additional types
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
-- API-key authentication via `X-API-Key` or `Authorization: Bearer`
+- Optional API-key authentication via `X-API-Key` or `Authorization: Bearer`
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
 - Kubernetes Deployment, Service, ConfigMap, and Secret example
 - Small, non-root container with a basic shell and `curl`
 - Public OpenAPI 3.1 specification at `/openapi.yaml`
+- Sleek interactive QR-code web studio hosted alongside the API at `/`
 
 ## Quick start
 
@@ -28,7 +29,13 @@ export API_KEY="replace-with-at-least-16-random-characters"
 go run ./cmd/server
 ```
 
-Call the health endpoint:
+Open the hosted web interface:
+
+```text
+http://localhost:8080/
+```
+
+Enter the configured API key in the web interface, choose a QR type, and generate or download it. Call the health endpoint:
 
 ```bash
 curl http://localhost:8080/healthz
@@ -49,20 +56,39 @@ curl --fail --request POST http://localhost:8080/api/v1/qr/url \
 ### Docker
 
 ```bash
-docker build -t qr-code-api:local .
+docker pull ghcr.io/faolanbig/qr-code-api-server:latest
 docker run --rm --name qr-code-api \
   --publish 8080:8080 \
   --env API_KEY="replace-with-at-least-16-random-characters" \
-  qr-code-api:local
+  ghcr.io/faolanbig/qr-code-api-server:latest
 
 curl --fail http://localhost:8080/healthz
 ```
 
-The image uses `alpine`, runs as a non-root user, includes `/bin/sh` and `curl`, and has a built-in Docker health check.
+### Docker Compose
+
+Copy `.env.example` to `.env`, replace the placeholder API key, and start the service:
+
+```bash
+cp .env.example .env
+# Edit .env and replace API_KEY=replace-with-a-random-secret
+docker compose pull
+docker compose up -d
+docker compose ps
+curl --fail http://127.0.0.1:8080/healthz
+```
+
+Stop and remove the service with:
+
+```bash
+docker compose down
+```
+
+The Compose configuration runs `ghcr.io/faolanbig/qr-code-api-server:latest` read-only with dropped capabilities. The runtime uses Debian 12 slim, while the build stage uses Go Alpine; the container runs as a non-root user, includes `/bin/sh` and `curl`, and has a built-in Docker health check.
 
 ## API overview
 
-Authentication applies to every `/api/v1/*` endpoint. The public endpoints are `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
+When `API_KEY_ENABLED=true`, authentication applies to every `/api/v1/*` endpoint. Set `API_KEY_ENABLED=false` to disable authentication. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification. The hosted web interface calls the API endpoints locally and uses the configured API key when authentication is enabled.
 
 ```text
 POST /api/v1/qr/url
@@ -78,7 +104,11 @@ POST /api/v1/qr/geolocation
 GET  /api/v1/
 ```
 
-All generation endpoints accept `size` (128–2048 pixels) and `recovery` (`low`, `medium`, `high`, or `highest`). The defaults are `256` and `medium`. They also accept `show_logo` and `logo_png_base64`; alternatively, callers may use `multipart/form-data` and upload the PNG as `logo` or `logo_file`.
+All generation endpoints accept `size` (128–2048 pixels) and `recovery` (`low`, `medium`, `high`, or `highest`). The defaults are `256` and `medium`. They also accept `show_logo` and `logo_png_base64`; alternatively, callers may use `multipart/form-data` and upload the PNG as `logo` or `logo_file`. Logos are rendered in a small clear zone and automatically use the `highest` recovery level for reliable scanning.
+
+## Workato
+
+The SDK-format connector is available at [`workato/connector.rb`](workato/connector.rb). Import it as a custom connector, configure the API base URL and API key, and use it to call the health/readiness, OpenAPI, API index, and all ten QR-generation endpoints.
 
 When `show_logo=true` and no custom PNG is supplied, the server uses `FALLBACK_LOGO_PATH`. Invalid custom PNGs return `400 Bad Request`; logo rendering never silently falls back to an unrelated image.
 
@@ -90,7 +120,7 @@ Successful responses contain the generated PNG inside the JSON response:
     "type": "url",
     "format": "png",
     "size": 256,
-    "recovery": "medium",
+    "recovery": "highest",
     "logo_included": true,
     "logo_source": "fallback",
     "png_base64": "iVBORw0KGgo...",
@@ -99,14 +129,15 @@ Successful responses contain the generated PNG inside the JSON response:
 }
 ```
 
-For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release-candidate notes are available in [docs/releases/v1.0.0-rc.md](docs/releases/v1.0.0-rc.md). A static project showcase is available in [index.html](index.html).
+For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.0.1.md](docs/releases/v2.0.1.md).
 
 ## Configuration
 
 | Variable | Required | Default | Description |
 |---|---:|---|---|
-| `API_KEY` | Yes | none | API key; at least 16 characters |
-| `LISTEN_ADDRESS` | No | `:8080` | HTTP listen address |
+| `API_KEY_ENABLED` | No | `true` | Set to `false` to disable API-key authentication |
+| `API_KEY` | When enabled | none | API key; at least 16 characters |
+| `LISTEN_ADDRESS` | No | `:8080` | HTTP listen address; port-only values such as `8080` or `80` are accepted |
 | `READ_TIMEOUT` | No | `10s` | HTTP read timeout |
 | `WRITE_TIMEOUT` | No | `10s` | HTTP write timeout |
 | `IDLE_TIMEOUT` | No | `60s` | HTTP keep-alive timeout |
@@ -114,8 +145,12 @@ For complete request and response documentation, see [API documentation](docs/ap
 | `FALLBACK_LOGO_PATH` | No | `assets/fallback-logo.png` | PNG used when `show_logo=true` has no custom logo |
 | `LOGO_MAX_BYTES` | No | `1048576` | Maximum custom or fallback PNG size |
 | `OPENAPI_PATH` | No | `docs/openapi.yaml` | OpenAPI specification file served at `/openapi.yaml` |
+| `COPYRIGHT_ENABLED` | No | `true` | Set to `false` to hide the copyright footer |
+| `COPYRIGHT_TEXT` | No | `2026 Carl Öttinger` | Text displayed after the copyright symbol in the footer |
 
 Copy `.env.example` when preparing local environment configuration. `.env` is not loaded automatically; export the variables or use your process manager/container platform.
+
+> **Copyright notice:** The copyright notice must not be changed to another person's or organization's name without permission from me, Carl Öttinger, the copyright holder of this repository.
 
 ## Kubernetes
 
@@ -133,7 +168,7 @@ kubectl apply -f deploy/kubernetes/service.yaml
 Or build and deploy the image, then use Kustomize:
 
 ```bash
-docker build -t ghcr.io/faolanbig/qr-code-api-server:local .
+docker pull ghcr.io/faolanbig/qr-code-api-server:latest
 kubectl apply -k deploy/kubernetes
 ```
 
@@ -158,6 +193,7 @@ cmd/server/                 Application entry point
 internal/config/            Environment configuration
 internal/httpserver/        HTTP routing, middleware, handlers
 internal/qrcode/            Payload builders and PNG rendering
+internal/httpserver/web/    Embedded interactive web interface
 assets/                     Default and fallback image assets
 deploy/kubernetes/          Kubernetes manifests and Kustomize entry point
 docs/                       API and deployment documentation

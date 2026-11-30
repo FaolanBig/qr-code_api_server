@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -11,9 +12,12 @@ import (
 type Config struct {
 	Address          string
 	APIKey           string
+	APIKeyEnabled    bool
 	FallbackLogoPath string
 	LogoMaxBytes     int
 	OpenAPIPath      string
+	CopyrightText    string
+	CopyrightEnabled bool
 	ReadTimeout      time.Duration
 	WriteTimeout     time.Duration
 	IdleTimeout      time.Duration
@@ -21,12 +25,19 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	apiKey := strings.TrimSpace(os.Getenv("API_KEY"))
-	if apiKey == "" {
-		return Config{}, fmt.Errorf("API_KEY is required")
+	apiKeyEnabled, err := boolFromEnv("API_KEY_ENABLED", true)
+	if err != nil {
+		return Config{}, err
 	}
-	if len(apiKey) < 16 {
-		return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
+
+	apiKey := strings.TrimSpace(os.Getenv("API_KEY"))
+	if apiKeyEnabled {
+		if apiKey == "" {
+			return Config{}, fmt.Errorf("API_KEY is required when API_KEY_ENABLED=true")
+		}
+		if len(apiKey) < 16 {
+			return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
+		}
 	}
 
 	readTimeout, err := durationFromEnv("READ_TIMEOUT", 10*time.Second)
@@ -46,9 +57,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
-	address := strings.TrimSpace(os.Getenv("LISTEN_ADDRESS"))
-	if address == "" {
-		address = ":8080"
+	address, err := listenAddressFromEnv("LISTEN_ADDRESS", ":8080")
+	if err != nil {
+		return Config{}, err
 	}
 
 	fallbackLogoPath := strings.TrimSpace(os.Getenv("FALLBACK_LOGO_PATH"))
@@ -69,12 +80,46 @@ func Load() (Config, error) {
 		openAPIPath = "docs/openapi.yaml"
 	}
 
+	copyrightText := strings.TrimSpace(os.Getenv("COPYRIGHT_TEXT"))
+	if copyrightText == "" {
+		copyrightText = "2026 Carl Öttinger"
+	}
+	copyrightEnabled, err := boolFromEnv("COPYRIGHT_ENABLED", true)
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
-		Address: address, APIKey: apiKey,
+		Address: address, APIKey: apiKey, APIKeyEnabled: apiKeyEnabled,
 		FallbackLogoPath: fallbackLogoPath, LogoMaxBytes: logoMaxBytes, OpenAPIPath: openAPIPath,
+		CopyrightText: copyrightText, CopyrightEnabled: copyrightEnabled,
 		ReadTimeout: readTimeout, WriteTimeout: writeTimeout,
 		IdleTimeout: idleTimeout, ShutdownTimeout: shutdownTimeout,
 	}, nil
+}
+
+func listenAddressFromEnv(name, fallback string) (string, error) {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		value = fallback
+	}
+
+	if port, err := strconv.Atoi(value); err == nil {
+		if port < 1 || port > 65535 {
+			return "", fmt.Errorf("%s port must be between 1 and 65535", name)
+		}
+		return fmt.Sprintf(":%d", port), nil
+	}
+
+	_, port, err := net.SplitHostPort(value)
+	if err != nil {
+		return "", fmt.Errorf("%s must be a port or host:port address: %w", name, err)
+	}
+	portNumber, err := strconv.Atoi(port)
+	if err != nil || portNumber < 1 || portNumber > 65535 {
+		return "", fmt.Errorf("%s port must be a number between 1 and 65535", name)
+	}
+	return value, nil
 }
 
 func durationFromEnv(name string, fallback time.Duration) (time.Duration, error) {
@@ -88,6 +133,18 @@ func durationFromEnv(name string, fallback time.Duration) (time.Duration, error)
 	}
 	if parsed <= 0 {
 		return 0, fmt.Errorf("%s must be greater than zero", name)
+	}
+	return parsed, nil
+}
+
+func boolFromEnv(name string, fallback bool) (bool, error) {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("%s must be a boolean", name)
 	}
 	return parsed, nil
 }

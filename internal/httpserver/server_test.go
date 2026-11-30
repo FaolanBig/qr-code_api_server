@@ -34,6 +34,60 @@ func makeServerTestPNG(t *testing.T) []byte {
 	return data.Bytes()
 }
 
+func TestHostedWebsite(t *testing.T) {
+	handler := testHandler()
+	tests := []struct {
+		path        string
+		contentType string
+		contains    string
+	}{
+		{"/", "text/html; charset=utf-8", "Big QR Studio"},
+		{"/", "text/html; charset=utf-8", "API key (optional)"},
+		{"/app.css", "text/css; charset=utf-8", ".app-shell"},
+		{"/app.css", "text/css; charset=utf-8", "[hidden]"},
+		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
+		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
+	}
+
+	for _, test := range tests {
+		request := httptest.NewRequest(http.MethodGet, test.path, nil)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Errorf("%s returned %d", test.path, response.Code)
+		}
+		if got := response.Header().Get("Content-Type"); got != test.contentType {
+			t.Errorf("%s content type got %q, want %q", test.path, got, test.contentType)
+		}
+		if !strings.Contains(response.Body.String(), test.contains) {
+			t.Errorf("%s missing %q", test.path, test.contains)
+		}
+	}
+}
+
+func TestCopyrightFooter(t *testing.T) {
+	t.Run("enabled", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		New("test-api-key-123456", nil, WithCopyright("2026 Carl Öttinger", true)).Handler().ServeHTTP(response, request)
+		if !strings.Contains(response.Body.String(), `class="site-footer"`) {
+			t.Fatal("copyright footer is missing")
+		}
+		if !strings.Contains(response.Body.String(), "© 2026 Carl Öttinger") {
+			t.Fatal("configured copyright text is missing")
+		}
+	})
+
+	t.Run("disabled", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		New("test-api-key-123456", nil, WithCopyright("2026 Carl Öttinger", false)).Handler().ServeHTTP(response, request)
+		if strings.Contains(response.Body.String(), "site-footer") || strings.Contains(response.Body.String(), "2026 Carl Öttinger") {
+			t.Fatal("copyright footer should be omitted when disabled")
+		}
+	})
+}
+
 func TestOpenAPIEndpoint(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/openapi.yaml", nil)
 	response := httptest.NewRecorder()
@@ -61,12 +115,34 @@ func TestHealthAndReadinessArePublic(t *testing.T) {
 	}
 }
 
+func TestAPIKeyDisabled(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/", nil)
+	response := httptest.NewRecorder()
+	New("", nil, WithAPIKeyEnabled(false)).Handler().ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("got status %d, want 200", response.Code)
+	}
+}
+
 func TestAPIKeyRequired(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/", nil)
 	response := httptest.NewRecorder()
 	testHandler().ServeHTTP(response, request)
 	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("got status %d, want 401", response.Code)
+	}
+}
+
+func TestAPIIndexVersion(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/", nil)
+	request.Header.Set("X-API-Key", "test-api-key-123456")
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("got status %d: %s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), `"version":"v2.0.1"`) {
+		t.Fatalf("unexpected API index: %s", response.Body.String())
 	}
 }
 

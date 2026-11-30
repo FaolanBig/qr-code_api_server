@@ -2,10 +2,10 @@
 
 ## Docker
 
-Build:
+Pull:
 
 ```bash
-docker build -t qr-code-api:local .
+docker pull ghcr.io/faolanbig/qr-code-api-server:latest
 ```
 
 Run:
@@ -15,7 +15,7 @@ docker run --rm \
   --name qr-code-api \
   --publish 127.0.0.1:8080:8080 \
   --env API_KEY="replace-with-a-random-key-at-least-16-characters" \
-  qr-code-api:local
+  ghcr.io/faolanbig/qr-code-api-server:latest
 ```
 
 The container image:
@@ -35,7 +35,7 @@ For production, run containers with read-only root filesystems and resource limi
 
 The manifests in `deploy/kubernetes/` are suitable as a starting point:
 
-- `configmap.yaml`: listen, timeout, and logo settings
+- `configmap.yaml`: listen, timeout, API-key, copyright, and logo settings
 - `secret.example.yaml`: placeholder API-key Secret
 - `deployment.yaml`: two replicas, probes, resources, and security context
 - `service.yaml`: internal port 80 mapped to container port 8080
@@ -48,7 +48,7 @@ kubectl -n default create secret generic qr-code-api \
   --from-literal=api-key="replace-with-a-random-key-at-least-16-characters"
 ```
 
-Do not apply `secret.example.yaml` with a real cluster. Replace the placeholder before applying it manually or omit it from Kustomize.
+Do not apply `secret.example.yaml` with a real cluster. Replace the placeholder before applying it manually or omit it from Kustomize. API-key authentication is enabled by the default `API_KEY_ENABLED=true` ConfigMap value. Set it to `false` to run without credentials and omit the Secret; set it back to `true` and provide a key of at least 16 characters for authentication.
 
 Apply configuration and workloads:
 
@@ -75,7 +75,7 @@ The example Deployment references:
 ghcr.io/faolanbig/qr-code-api-server:latest
 ```
 
-Build and push a tagged image into your registry, or change `spec.template.spec.containers[].image` to match an approved image.
+Use `ghcr.io/faolanbig/qr-code-api-server:latest` as the published image, or change `spec.template.spec.containers[].image` to an approved immutable tag or digest.
 
 ## Logo configuration
 

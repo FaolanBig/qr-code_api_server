@@ -1,0 +1,54 @@
+package httpserver
+
+import (
+	"bytes"
+	"embed"
+	"html"
+	"net/http"
+)
+
+//go:embed web/*
+var webAssets embed.FS
+
+func (s *Server) webIndex(w http.ResponseWriter, r *http.Request) {
+	data, err := webAssets.ReadFile("web/index.html")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "web asset could not be loaded")
+		return
+	}
+
+	copyright := []byte("")
+	if s.copyrightEnabled {
+		copyright = []byte(`<footer class="site-footer">© ` + html.EscapeString(s.copyrightText) + `</footer>`)
+	}
+	data = bytes.ReplaceAll(data, []byte("{{COPYRIGHT}}"), copyright)
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+func (s *Server) webStyles(w http.ResponseWriter, r *http.Request) {
+	serveEmbeddedAsset(w, "web/app.css", "text/css; charset=utf-8", true)
+}
+
+func (s *Server) webScript(w http.ResponseWriter, r *http.Request) {
+	serveEmbeddedAsset(w, "web/app.js", "application/javascript; charset=utf-8", true)
+}
+
+func serveEmbeddedAsset(w http.ResponseWriter, name, contentType string, cache bool) {
+	data, err := webAssets.ReadFile(name)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "web asset could not be loaded")
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	if cache {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}

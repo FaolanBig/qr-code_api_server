@@ -9,6 +9,9 @@ RUN CGO_ENABLED=0 go build -mod=vendor -trimpath -ldflags="-s -w" -o /out/qrcode
 
 FROM debian:12-slim
 
+LABEL org.opencontainers.image.title="QR Code API Server" \
+      org.opencontainers.image.version="v2.0.1"
+
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && \
     rm -rf /var/lib/apt/lists/* && \
     groupadd --system app && useradd --system --gid app --create-home app
@@ -22,6 +25,6 @@ USER app
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD curl --fail --silent --show-error http://127.0.0.1:8080/healthz >/dev/null || exit 1
+    CMD port="${LISTEN_ADDRESS:-8080}"; port="${port##*:}"; curl --fail --silent --show-error "http://127.0.0.1:${port}/healthz" >/dev/null || exit 1
 
 ENTRYPOINT ["/app/qrcode-api"]

@@ -42,9 +42,11 @@ func main() {
 		Handler: httpserver.New(
 			cfg.APIKey,
 			logger,
+			httpserver.WithAPIKeyEnabled(cfg.APIKeyEnabled),
 			httpserver.WithFallbackLogo(fallbackLogo),
 			httpserver.WithLogoMaxBytes(cfg.LogoMaxBytes),
 			httpserver.WithOpenAPISpec(openAPISpec),
+			httpserver.WithCopyright(cfg.CopyrightText, cfg.CopyrightEnabled),
 		).Handler(),
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
