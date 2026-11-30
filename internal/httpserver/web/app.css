@@ -167,7 +167,20 @@ button, select, input[type="range"] { cursor: pointer; }
   font-weight: 800;
 }
 
-.workspace { min-width: 0; padding: 34px clamp(28px, 5vw, 72px) 48px; }
+.workspace {
+  min-width: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 34px clamp(28px, 5vw, 72px) 48px;
+}
+.site-footer {
+  margin-top: auto;
+  padding-top: 24px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
 .workspace-header {
   min-height: 62px;
   display: flex;

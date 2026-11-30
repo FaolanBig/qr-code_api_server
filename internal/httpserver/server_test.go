@@ -64,6 +64,29 @@ func TestHostedWebsite(t *testing.T) {
 	}
 }
 
+func TestCopyrightFooter(t *testing.T) {
+	t.Run("enabled", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		New("test-api-key-123456", nil, WithCopyright("2026 Carl Öttinger", true)).Handler().ServeHTTP(response, request)
+		if !strings.Contains(response.Body.String(), `class="site-footer"`) {
+			t.Fatal("copyright footer is missing")
+		}
+		if !strings.Contains(response.Body.String(), "© 2026 Carl Öttinger") {
+			t.Fatal("configured copyright text is missing")
+		}
+	})
+
+	t.Run("disabled", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		New("test-api-key-123456", nil, WithCopyright("2026 Carl Öttinger", false)).Handler().ServeHTTP(response, request)
+		if strings.Contains(response.Body.String(), "site-footer") || strings.Contains(response.Body.String(), "2026 Carl Öttinger") {
+			t.Fatal("copyright footer should be omitted when disabled")
+		}
+	})
+}
+
 func TestOpenAPIEndpoint(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/openapi.yaml", nil)
 	response := httptest.NewRecorder()

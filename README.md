@@ -144,8 +144,12 @@ For complete request and response documentation, see [API documentation](docs/ap
 | `FALLBACK_LOGO_PATH` | No | `assets/fallback-logo.png` | PNG used when `show_logo=true` has no custom logo |
 | `LOGO_MAX_BYTES` | No | `1048576` | Maximum custom or fallback PNG size |
 | `OPENAPI_PATH` | No | `docs/openapi.yaml` | OpenAPI specification file served at `/openapi.yaml` |
+| `COPYRIGHT_ENABLED` | No | `true` | Set to `false` to hide the copyright footer |
+| `COPYRIGHT_TEXT` | No | `2026 Carl Öttinger` | Text displayed after the copyright symbol in the footer |
 
 Copy `.env.example` when preparing local environment configuration. `.env` is not loaded automatically; export the variables or use your process manager/container platform.
+
+> **Copyright notice:** The copyright notice must not be changed to another person's or organization's name without permission from me, Carl Öttinger, the copyright holder of this repository.
 
 ## Kubernetes
 
