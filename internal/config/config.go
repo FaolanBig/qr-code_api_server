@@ -15,6 +15,8 @@ type Config struct {
 	FallbackLogoPath string
 	LogoMaxBytes     int
 	OpenAPIPath      string
+	CopyrightText    string
+	CopyrightEnabled bool
 	ReadTimeout      time.Duration
 	WriteTimeout     time.Duration
 	IdleTimeout      time.Duration
@@ -70,9 +72,19 @@ func Load() (Config, error) {
 		openAPIPath = "docs/openapi.yaml"
 	}
 
+	copyrightText := strings.TrimSpace(os.Getenv("COPYRIGHT_TEXT"))
+	if copyrightText == "" {
+		copyrightText = "2026 Carl Öttinger"
+	}
+	copyrightEnabled, err := boolFromEnv("COPYRIGHT_ENABLED", true)
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		Address: address, APIKey: apiKey,
 		FallbackLogoPath: fallbackLogoPath, LogoMaxBytes: logoMaxBytes, OpenAPIPath: openAPIPath,
+		CopyrightText: copyrightText, CopyrightEnabled: copyrightEnabled,
 		ReadTimeout: readTimeout, WriteTimeout: writeTimeout,
 		IdleTimeout: idleTimeout, ShutdownTimeout: shutdownTimeout,
 	}, nil
@@ -113,6 +125,18 @@ func durationFromEnv(name string, fallback time.Duration) (time.Duration, error)
 	}
 	if parsed <= 0 {
 		return 0, fmt.Errorf("%s must be greater than zero", name)
+	}
+	return parsed, nil
+}
+
+func boolFromEnv(name string, fallback bool) (bool, error) {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("%s must be a boolean", name)
 	}
 	return parsed, nil
 }

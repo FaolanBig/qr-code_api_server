@@ -23,18 +23,26 @@ type logoFields struct {
 }
 
 type Server struct {
-	apiKey       string
-	fallbackLogo []byte
-	logoMaxBytes int
-	openAPISpec  []byte
-	logger       *slog.Logger
+	apiKey           string
+	fallbackLogo     []byte
+	logoMaxBytes     int
+	openAPISpec      []byte
+	copyrightText    string
+	copyrightEnabled bool
+	logger           *slog.Logger
 }
 
 func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	server := &Server{apiKey: apiKey, logoMaxBytes: 1024 * 1024, logger: logger}
+	server := &Server{
+		apiKey:           apiKey,
+		logoMaxBytes:     1024 * 1024,
+		copyrightText:    "2026 Carl Öttinger",
+		copyrightEnabled: true,
+		logger:           logger,
+	}
 	for _, option := range options {
 		option(server)
 	}
@@ -60,6 +68,15 @@ func WithLogoMaxBytes(maxBytes int) ServerOption {
 		if maxBytes > 0 {
 			server.logoMaxBytes = maxBytes
 		}
+	}
+}
+
+func WithCopyright(text string, enabled bool) ServerOption {
+	return func(server *Server) {
+		if strings.TrimSpace(text) != "" {
+			server.copyrightText = strings.TrimSpace(text)
+		}
+		server.copyrightEnabled = enabled
 	}
 }
 

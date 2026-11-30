@@ -1,7 +1,9 @@
 package httpserver
 
 import (
+	"bytes"
 	"embed"
+	"html"
 	"net/http"
 )
 
@@ -9,7 +11,22 @@ import (
 var webAssets embed.FS
 
 func (s *Server) webIndex(w http.ResponseWriter, r *http.Request) {
-	serveEmbeddedAsset(w, "web/index.html", "text/html; charset=utf-8", false)
+	data, err := webAssets.ReadFile("web/index.html")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "web asset could not be loaded")
+		return
+	}
+
+	copyright := []byte("")
+	if s.copyrightEnabled {
+		copyright = []byte(`<footer class="site-footer">© ` + html.EscapeString(s.copyrightText) + `</footer>`)
+	}
+	data = bytes.ReplaceAll(data, []byte("{{COPYRIGHT}}"), copyright)
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
 }
 
 func (s *Server) webStyles(w http.ResponseWriter, r *http.Request) {
