@@ -66,6 +66,46 @@ func TestHostedWebsite(t *testing.T) {
 	}
 }
 
+func TestWebsiteAPIKeyVisibility(t *testing.T) {
+	t.Run("enabled", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		testHandler().ServeHTTP(response, request)
+
+		body := response.Body.String()
+		if !strings.Contains(body, `data-api-key-enabled="true"`) {
+			t.Fatal("website should be configured with API key enabled")
+		}
+		if strings.Contains(body, `class="key-panel hidden"`) {
+			t.Fatal("API key panel should be visible when API key authentication is enabled")
+		}
+	})
+
+	t.Run("disabled", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		New("", nil, WithAPIKeyEnabled(false)).Handler().ServeHTTP(response, request)
+
+		body := response.Body.String()
+		if !strings.Contains(body, `data-api-key-enabled="false"`) {
+			t.Fatal("website should be configured with API key disabled")
+		}
+		if !strings.Contains(body, `class="key-panel hidden"`) {
+			t.Fatal("API key panel should be hidden when API key authentication is disabled")
+		}
+	})
+}
+
+func TestAPIKeyIsNotPersisted(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/app.js", nil)
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+
+	if strings.Contains(response.Body.String(), "sessionStorage") {
+		t.Fatal("API key must not be stored in browser session storage")
+	}
+}
+
 func TestSecurityHeaders(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	response := httptest.NewRecorder()

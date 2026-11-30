@@ -23,6 +23,15 @@ func (s *Server) webIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	data = bytes.ReplaceAll(data, []byte("{{COPYRIGHT}}"), copyright)
 
+	apiKeyEnabled := []byte("false")
+	apiKeyPanelClass := []byte(" hidden")
+	if s.apiKeyEnabled {
+		apiKeyEnabled = []byte("true")
+		apiKeyPanelClass = []byte("")
+	}
+	data = bytes.ReplaceAll(data, []byte("{{API_KEY_ENABLED}}"), apiKeyEnabled)
+	data = bytes.ReplaceAll(data, []byte("{{API_KEY_PANEL_CLASS}}"), apiKeyPanelClass)
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
