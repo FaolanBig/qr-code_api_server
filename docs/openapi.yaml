@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: QR Code API
-  version: "v2.2.0"
+  version: "v2.2.0-rc"
   description: |
     Stateless API for generating PNG QR codes. API generation endpoints accept
     JSON or multipart/form-data, may optionally require an API key, and return the PNG directly
@@ -321,7 +321,7 @@ components:
           type: string
         version:
           type: string
-          enum: [v2.2.0]
+          enum: [v2.2.0-rc]
         endpoints:
           type: array
           items:
