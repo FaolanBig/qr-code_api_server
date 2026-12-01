@@ -3,6 +3,7 @@ package httpserver
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
@@ -11,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +53,8 @@ func TestHostedWebsite(t *testing.T) {
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
 		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
 		{"/app.js", "application/javascript; charset=utf-8", "window.isSecureContext"},
+		{"/app.js", "application/javascript; charset=utf-8", "Use my current location"},
+		{"/app.js", "application/javascript; charset=utf-8", "openstreetmap.org/export/embed.html"},
 	}
 
 	for _, test := range tests {
@@ -144,14 +148,17 @@ func TestSecurityHeaders(t *testing.T) {
 	response := httptest.NewRecorder()
 	testHandler().ServeHTTP(response, request)
 
-	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=(self)" {
-		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=(self)")
+	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=(self), geolocation=(self)" {
+		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=(self), geolocation=(self)")
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' data: blob:") {
 		t.Fatalf("unexpected Content-Security-Policy: %q", got)
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-ancestors *") {
 		t.Fatalf("hosted website should allow iframe embedding: %q", got)
+	}
+	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-src 'self' https://www.openstreetmap.org https://openstreetmap.org") {
+		t.Fatalf("map preview should be allowed by CSP: %q", got)
 	}
 	if got := response.Header().Get("X-Frame-Options"); got != "" {
 		t.Fatalf("hosted website should not set X-Frame-Options: %q", got)
@@ -343,8 +350,46 @@ func TestAPIIndexVersion(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("got status %d: %s", response.Code, response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), `"version":"v2.2.0"`) {
+	if !strings.Contains(response.Body.String(), `"version":"v2.3.0-rc"`) {
 		t.Fatalf("unexpected API index: %s", response.Body.String())
+	}
+}
+
+func TestBatchURLEndpointJSON(t *testing.T) {
+	body := `{"values":"https://example.com/one\nhttps://example.com/two","size":256,"recovery":"medium"}`
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/batch/url", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-API-Key", "test-api-key-123456")
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("got status %d: %s", response.Code, response.Body.String())
+	}
+	if got := response.Header().Get("Content-Type"); got != "application/zip" {
+		t.Fatalf("got content type %q, want application/zip", got)
+	}
+	if !strings.Contains(response.Header().Get("Content-Disposition"), "qr-batch-url-") {
+		t.Fatalf("unexpected content disposition: %s", response.Header().Get("Content-Disposition"))
+	}
+}
+
+func TestBatchMaxItems(t *testing.T) {
+	var lines []string
+	for index := 0; index < 4; index++ {
+		lines = append(lines, "https://example.com/"+strconv.Itoa(index))
+	}
+	body, _ := json.Marshal(map[string]any{"values": strings.Join(lines, "\n")})
+	server := New("test-api-key-123456", nil, WithBatchMaxItems(3))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/batch/url", bytes.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-API-Key", "test-api-key-123456")
+	response := httptest.NewRecorder()
+	server.Handler().ServeHTTP(response, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("got status %d, want 400", response.Code)
+	}
+	if !strings.Contains(response.Body.String(), "maximum is 3") {
+		t.Fatalf("unexpected response: %s", response.Body.String())
 	}
 }
 

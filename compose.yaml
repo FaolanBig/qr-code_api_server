@@ -21,6 +21,7 @@ services:
       RATE_LIMIT_WINDOW: "${RATE_LIMIT_WINDOW:-1m}"
       FALLBACK_LOGO_PATH: "${FALLBACK_LOGO_PATH:-/app/assets/fallback-logo.png}"
       LOGO_MAX_BYTES: "${LOGO_MAX_BYTES:-1048576}"
+      BATCH_MAX_ITEMS: "${BATCH_MAX_ITEMS:-100}"
       OPENAPI_PATH: "${OPENAPI_PATH:-/app/docs/openapi.yaml}"
       COPYRIGHT_ENABLED: "${COPYRIGHT_ENABLED:-true}"
       COPYRIGHT_TEXT: "${COPYRIGHT_TEXT:-2026 Carl Öttinger}"

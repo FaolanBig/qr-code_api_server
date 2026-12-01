@@ -158,6 +158,40 @@ func TestLoadRateLimitConfiguration(t *testing.T) {
 	})
 }
 
+func TestLoadBatchMaxItems(t *testing.T) {
+	t.Setenv("API_KEY_ENABLED", "false")
+	t.Setenv("API_KEY", "test-api-key-123456")
+
+	t.Run("default", func(t *testing.T) {
+		t.Setenv("BATCH_MAX_ITEMS", "")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.BatchMaxItems != 100 {
+			t.Fatalf("got %d, want 100", cfg.BatchMaxItems)
+		}
+	})
+
+	t.Run("configured", func(t *testing.T) {
+		t.Setenv("BATCH_MAX_ITEMS", "250")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.BatchMaxItems != 250 {
+			t.Fatalf("got %d, want 250", cfg.BatchMaxItems)
+		}
+	})
+
+	t.Run("rejects zero", func(t *testing.T) {
+		t.Setenv("BATCH_MAX_ITEMS", "0")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected zero batch limit to be rejected")
+		}
+	})
+}
+
 func TestListenAddressFromEnvRejectsInvalidValues(t *testing.T) {
 	for _, value := range []string{"0", "65536", "localhost", "localhost:not-a-port", "127.0.0.1:"} {
 		t.Run(value, func(t *testing.T) {

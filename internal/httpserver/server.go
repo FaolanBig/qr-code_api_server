@@ -34,6 +34,7 @@ type Server struct {
 	copyrightEnabled     bool
 	logger               *slog.Logger
 	rateLimiter          *ipRateLimiter
+	batchMaxItems        int
 }
 
 func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
@@ -49,6 +50,7 @@ func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
 		copyrightEnabled:     true,
 		logger:               logger,
 		rateLimiter:          newIPRateLimiter(60, time.Minute),
+		batchMaxItems:        100,
 	}
 	for _, option := range options {
 		option(server)
@@ -100,6 +102,14 @@ func WithRateLimit(enabled bool, requests int, window time.Duration) ServerOptio
 	}
 }
 
+func WithBatchMaxItems(maxItems int) ServerOption {
+	return func(server *Server) {
+		if maxItems > 0 {
+			server.batchMaxItems = maxItems
+		}
+	}
+}
+
 func WithCopyright(text string, enabled bool) ServerOption {
 	return func(server *Server) {
 		if strings.TrimSpace(text) != "" {
@@ -139,6 +149,7 @@ func (s *Server) Handler() http.Handler {
 		r.Post("/qr/email", s.emailQR)
 		r.Post("/qr/sms", s.smsQR)
 		r.Post("/qr/geolocation", s.geolocationQR)
+		r.Post("/batch/{type}", s.batchQR)
 	})
 
 	if !s.websiteAPIKeyEnabled {
@@ -155,6 +166,7 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/qr/email", s.emailQR)
 			r.Post("/qr/sms", s.smsQR)
 			r.Post("/qr/geolocation", s.geolocationQR)
+			r.Post("/batch/{type}", s.batchQR)
 		})
 	}
 	return r
@@ -182,12 +194,13 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiIndex(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name":    "QR Code API",
-		"version": "v2.2.0",
+		"version": "v2.3.0-rc",
 		"endpoints": []string{
 			"POST /api/v1/qr/url", "POST /api/v1/qr/vcard", "POST /api/v1/qr/wifi",
 			"POST /api/v1/qr/calendar", "POST /api/v1/qr/text", "POST /api/v1/qr/file",
 			"POST /api/v1/qr/number", "POST /api/v1/qr/email", "POST /api/v1/qr/sms",
 			"POST /api/v1/qr/geolocation",
+			"POST /api/v1/batch/{type}",
 		},
 	})
 }

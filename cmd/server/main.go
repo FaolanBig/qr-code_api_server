@@ -46,6 +46,7 @@ func main() {
 			httpserver.WithWebsiteAPIKeyEnabled(cfg.APIKeyEnabled),
 			httpserver.WithFallbackLogo(fallbackLogo),
 			httpserver.WithLogoMaxBytes(cfg.LogoMaxBytes),
+			httpserver.WithBatchMaxItems(cfg.BatchMaxItems),
 			httpserver.WithOpenAPISpec(openAPISpec),
 			httpserver.WithCopyright(cfg.CopyrightText, cfg.CopyrightEnabled),
 			httpserver.WithRateLimit(cfg.RateLimitEnabled, cfg.RateLimitRequests, cfg.RateLimitWindow),

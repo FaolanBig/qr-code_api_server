@@ -19,7 +19,7 @@
         </div>
         <div>
           <strong>Big QR Studio</strong>
-          <small>v2.2.0</small>
+          <small>v2.3.0-rc</small>
         </div>
       </div>
 
@@ -64,7 +64,24 @@
 
       <div class="content-grid">
         <section class="editor-card">
+          <div class="mode-switch" role="tablist" aria-label="Generation mode">
+            <button id="singleModeButton" class="mode-button active" type="button" role="tab" aria-selected="true">Single</button>
+            <button id="batchModeButton" class="mode-button" type="button" role="tab" aria-selected="false">Batch</button>
+          </div>
+
           <div id="formFields" class="form-fields"></div>
+          <section id="batchFields" class="batch-fields hidden">
+            <label class="field">
+              <span>Paste multiple inputs <output id="batchLineCount">0 lines</output></span>
+              <textarea id="batchValues" placeholder="Enter one input per line"></textarea>
+              <small id="batchValueHint">For complex QR types, use CSV/XLSX with the API field names as column headers.</small>
+            </label>
+            <label class="upload batch-upload" for="batchFile">
+              <input id="batchFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+              <span class="upload-icon">⇧</span>
+              <span><strong id="batchFileName">Choose CSV or XLSX</strong><small>First row must contain field names; maximum is server-configured</small></span>
+            </label>
+          </section>
 
           <div class="customize-section">
             <div class="section-heading">

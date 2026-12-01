@@ -1,4 +1,4 @@
-# QR Code API Server — v2.2.0
+# QR Code API Server — v2.3.0-rc
 
 A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, supports optional API-key protection, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
 
@@ -11,7 +11,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Plain text QR codes
 - Small-file payload QR codes for embeddable data URIs
 - Number QR codes
-- Email, SMS, and geolocation QR codes as useful additional types
+- Email, SMS, and geolocation QR codes as useful additional types, including browser-based location shortcuts and a map preview
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
 - API-key protection for `/api/v1/*` via `X-API-Key` or `Authorization: Bearer`, with configurable key entry in the hosted website
 - Configurable fixed-window rate limiting with independent limits for every IP address
@@ -150,7 +150,7 @@ Successful responses contain the generated PNG inside the JSON response:
 }
 ```
 
-For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.2.0.md](docs/releases/v2.2.0.md).
+For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.3.0-rc.md](docs/releases/v2.3.0-rc.md).
 
 ## Configuration
 
@@ -168,6 +168,7 @@ For complete request and response documentation, see [API documentation](docs/ap
 | `RATE_LIMIT_WINDOW` | No | `1m` | Fixed rate-limit window duration |
 | `FALLBACK_LOGO_PATH` | No | `assets/fallback-logo.png` | PNG used when `show_logo=true` has no custom logo |
 | `LOGO_MAX_BYTES` | No | `1048576` | Maximum custom or fallback PNG size |
+| `BATCH_MAX_ITEMS` | No | `100` | Maximum number of QR codes generated in one batch request |
 | `OPENAPI_PATH` | No | `docs/openapi.yaml` | OpenAPI specification file served at `/openapi.yaml` |
 | `COPYRIGHT_ENABLED` | No | `true` | Set to `false` to hide the copyright footer |
 | `COPYRIGHT_TEXT` | No | `2026 Carl Öttinger` | Text displayed after the copyright symbol in the footer |
