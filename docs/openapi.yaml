@@ -93,6 +93,74 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/batch/{type}:
+    post:
+      tags: [QR Codes]
+      summary: Batch-create PNG QR codes
+      operationId: createBatchQR
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [url, vcard, wifi, calendar, text, file, number, email, sms, geolocation]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                values:
+                  type: string
+                  description: Newline-separated primary inputs.
+                items:
+                  type: array
+                  items:
+                    type: object
+                size:
+                  type: integer
+                  minimum: 128
+                  maximum: 2048
+                recovery:
+                  type: string
+                  enum: [low, medium, high, highest]
+                show_logo:
+                  type: boolean
+                logo_png_base64:
+                  type: string
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                values:
+                  type: string
+                batch_file:
+                  type: string
+                  format: binary
+                  description: CSV or XLSX file with field-name headers.
+                size:
+                  type: integer
+                recovery:
+                  type: string
+                show_logo:
+                  type: boolean
+                logo_file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: ZIP archive containing PNG QR codes and manifest.csv
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/qr/vcard:
     post:
       tags: [QR Codes]

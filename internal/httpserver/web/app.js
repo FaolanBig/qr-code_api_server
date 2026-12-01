@@ -20,6 +20,8 @@
   let lastRequest = null;
   let debounceTimer = null;
   let logoBase64 = "";
+  let batchMode = false;
+  let batchBlob = null;
 
   const typeLabels = {
     url: "Website", text: "Text", vcard: "Contact", wifi: "Wi-Fi",
@@ -335,7 +337,79 @@
     });
   }
 
+  async function generateBatch(manual = false) {
+    const valuesText = $("#batchValues").value;
+    const batchFile = $("#batchFile").files[0];
+    if (!valuesText.trim() && !batchFile) {
+      if (manual) setStatus("Paste inputs or choose a CSV/XLSX file", "error");
+      return;
+    }
+
+    const key = apiKeyEnabled ? apiKeyInput.value.trim() : "";
+    const form = new FormData();
+    if (valuesText.trim()) form.set("values", valuesText);
+    if (batchFile) form.set("batch_file", batchFile);
+    form.set("size", $("#size").value);
+    form.set("recovery", $("#recovery").value);
+    if ($("#showLogo").checked) {
+      form.set("show_logo", "true");
+      if (logoBase64) form.set("logo_png_base64", logoBase64);
+      const logoFile = $("#logoUpload").files[0];
+      if (logoFile) form.set("logo_file", logoFile);
+    } else {
+      form.set("show_logo", "false");
+    }
+
+    const request = new AbortController();
+    lastRequest = request;
+    setLoading(true);
+    setStatus("Generating batch QR codes…");
+
+    try {
+      const headers = {};
+      if (key) headers["X-API-Key"] = key;
+      const endpoint = apiKeyEnabled ? "/api/v1/batch/" : "/website/api/v1/batch/";
+      const response = await fetch(`${endpoint}${activeType}`, {
+        method: "POST",
+        headers,
+        body: form,
+        signal: request.signal
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error?.message || `Batch request failed (${response.status})`);
+      }
+
+      batchBlob = await response.blob();
+      if (batchBlob.type !== "application/zip") {
+        batchBlob = new Blob([batchBlob], { type: "application/zip" });
+      }
+      batchBlob.name = `qr-batch-${activeType}-${Date.now()}.zip`;
+      qrPreview.hidden = true;
+      emptyState.hidden = false;
+      emptyState.querySelector("strong").textContent = "Batch ready";
+      emptyState.querySelector("span").textContent = "Download the ZIP containing PNG files and manifest.csv";
+      currentDataUri = "";
+      downloadButton.disabled = false;
+      copyButton.disabled = true;
+      $("#previewMeta").textContent = "ZIP archive";
+      setStatus("Ready — download the batch ZIP", "success");
+    } catch (error) {
+      if (error.name === "AbortError" || lastRequest !== request) return;
+      setStatus(error.message, "error");
+    } finally {
+      if (lastRequest === request) {
+        lastRequest = null;
+        setLoading(false);
+      }
+    }
+  }
+
   async function generate(manual = false) {
+    if (batchMode) {
+      await generateBatch(manual);
+      return;
+    }
     if (lastRequest) {
       lastRequest.abort();
       lastRequest = null;
@@ -424,6 +498,16 @@
   }
 
   function downloadQR() {
+    if (batchMode && batchBlob) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(batchBlob);
+      link.download = batchBlob.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    }
     if (!currentDataUri) return;
     const link = document.createElement("a");
     link.href = currentDataUri;
@@ -472,6 +556,44 @@
     }
   }
 
+  $("#batchValues").addEventListener("input", () => {
+    const count = $("#batchValues").value.split(/\r?\n/).filter((line) => line.trim()).length;
+    $("#batchLineCount").textContent = `${count} ${count === 1 ? "line" : "lines"}`;
+    scheduleGenerate();
+  });
+  $("#batchFile").addEventListener("change", (event) => {
+    $("#batchFileName").textContent = event.target.files[0] ? event.target.files[0].name : "Choose CSV or XLSX";
+    scheduleGenerate();
+  });
+
+  function setBatchMode(enabled) {
+    batchMode = enabled;
+    batchBlob = null;
+    $("#singleModeButton").classList.toggle("active", !enabled);
+    $("#batchModeButton").classList.toggle("active", enabled);
+    $("#singleModeButton").setAttribute("aria-selected", String(!enabled));
+    $("#batchModeButton").setAttribute("aria-selected", String(enabled));
+    $("#formFields").classList.toggle("hidden", enabled);
+    $("#batchFields").classList.toggle("hidden", !enabled);
+    $("#batchValueHint").textContent = activeType === "geolocation"
+      ? "Pasted lines may use latitude,longitude,label. CSV/XLSX should use latitude, longitude, and label columns."
+      : activeType === "wifi"
+        ? "Pasted lines may use ssid,password,security,hidden. CSV/XLSX should use ssid, password, security, and hidden columns."
+        : "CSV/XLSX should use existing API field names as column headers.";
+    qrPreview.hidden = true;
+    qrPreview.removeAttribute("src");
+    emptyState.hidden = false;
+    emptyState.querySelector("strong").textContent = "Your QR code appears here";
+    emptyState.querySelector("span").textContent = enabled ? "Add batch inputs to get started" : "Add your content to get started";
+    currentDataUri = "";
+    downloadButton.disabled = true;
+    copyButton.disabled = true;
+    $("#downloadButton span:last-child").textContent = enabled ? "Download ZIP" : "Download PNG";
+  }
+
+  $("#singleModeButton").addEventListener("click", () => setBatchMode(false));
+  $("#batchModeButton").addEventListener("click", () => setBatchMode(true));
+
   document.querySelectorAll(".type-button").forEach((button) => {
     button.addEventListener("click", () => {
       if (lastRequest) {
@@ -492,6 +614,7 @@
       copyButton.disabled = true;
       setStatus("Choose the details for your QR code");
       renderForm();
+      if (batchMode) setBatchMode(true);
     });
   });
 

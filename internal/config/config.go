@@ -25,6 +25,7 @@ type Config struct {
 	RateLimitEnabled  bool
 	RateLimitRequests int
 	RateLimitWindow   time.Duration
+	BatchMaxItems     int
 }
 
 func Load() (Config, error) {
@@ -106,6 +107,14 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	batchMaxItems, err := intFromEnv("BATCH_MAX_ITEMS", 100)
+	if err != nil {
+		return Config{}, err
+	}
+	if batchMaxItems < 1 {
+		return Config{}, fmt.Errorf("BATCH_MAX_ITEMS must be greater than zero")
+	}
+
 	return Config{
 		Address: address, APIKey: apiKey, APIKeyEnabled: apiKeyEnabled,
 		FallbackLogoPath: fallbackLogoPath, LogoMaxBytes: logoMaxBytes, OpenAPIPath: openAPIPath,
@@ -113,7 +122,7 @@ func Load() (Config, error) {
 		ReadTimeout: readTimeout, WriteTimeout: writeTimeout,
 		IdleTimeout: idleTimeout, ShutdownTimeout: shutdownTimeout,
 		RateLimitEnabled: rateLimitEnabled, RateLimitRequests: rateLimitRequests,
-		RateLimitWindow: rateLimitWindow,
+		RateLimitWindow: rateLimitWindow, BatchMaxItems: batchMaxItems,
 	}, nil
 }
 
