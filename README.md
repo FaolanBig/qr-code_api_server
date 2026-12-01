@@ -11,7 +11,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Plain text QR codes
 - Small-file payload QR codes for embeddable data URIs
 - Number QR codes
-- Email, SMS, and geolocation QR codes as useful additional types
+- Email, SMS, and geolocation QR codes as useful additional types, including browser-based location shortcuts and a map preview
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
 - API-key protection for `/api/v1/*` via `X-API-Key` or `Authorization: Bearer`, with configurable key entry in the hosted website
 - Configurable fixed-window rate limiting with independent limits for every IP address

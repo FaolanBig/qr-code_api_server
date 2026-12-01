@@ -81,9 +81,10 @@
     ],
     geolocation: [
       { row: [
-        { name: "latitude", label: "Latitude", type: "number", placeholder: "51.5074", step: "any", required: true },
-        { name: "longitude", label: "Longitude", type: "number", placeholder: "-0.1278", step: "any", required: true }
+        { name: "latitude", label: "Latitude", type: "number", placeholder: "51.5074", step: "any", min: "-90", max: "90", required: true },
+        { name: "longitude", label: "Longitude", type: "number", placeholder: "-0.1278", step: "any", min: "-180", max: "180", required: true }
       ]},
+      { type: "location-controls" },
       { name: "label", label: "Location label", type: "text", placeholder: "London" }
     ],
     file: [
@@ -102,6 +103,16 @@
     const required = field.required ? " required" : "";
     const placeholder = field.placeholder ? ` placeholder="${escapeHTML(field.placeholder)}"` : "";
 
+    if (field.type === "location-controls") {
+      return `<div class="location-shortcuts">
+        <button id="useCurrentLocation" class="location-button" type="button"><span aria-hidden="true">⌖</span><span>Use my current location</span></button>
+        <small id="locationPermissionHint">Your browser will ask for permission only when you choose this option</small>
+        <div id="mapPreview" class="map-preview" hidden>
+          <iframe id="locationMap" title="Location map preview" loading="lazy" referrerpolicy="no-referrer"></iframe>
+          <a id="openMapLink" href="#" target="_blank" rel="noopener noreferrer">Open in OpenStreetMap <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>`;
+    }
     if (field.type === "textarea") {
       return `<label class="field"><span>${escapeHTML(field.label)}</span><textarea name="${field.name}"${placeholder}${required}></textarea></label>`;
     }
@@ -117,7 +128,9 @@
     }
 
     const step = field.step ? ` step="${escapeHTML(field.step)}"` : "";
-    return `<label class="field"><span>${escapeHTML(field.label)}</span><input name="${field.name}" type="${field.type}"${placeholder}${value}${required}${step}></label>`;
+    const min = field.min !== undefined ? ` min="${escapeHTML(field.min)}"` : "";
+    const max = field.max !== undefined ? ` max="${escapeHTML(field.max)}"` : "";
+    return `<label class="field"><span>${escapeHTML(field.label)}</span><input name="${field.name}" type="${field.type}"${placeholder}${value}${required}${step}${min}${max}></label>`;
   }
 
   function renderForm() {
@@ -143,6 +156,10 @@
       });
     }
 
+    if (activeType === "geolocation") {
+      setupGeolocationControls();
+    }
+
     fieldsHost.querySelectorAll("input, textarea, select").forEach((control) => {
       control.addEventListener("input", scheduleGenerate);
       control.addEventListener("change", scheduleGenerate);
@@ -154,6 +171,78 @@
     fieldsHost.querySelectorAll('[name="start"], [name="end"]').forEach((input) => {
       input.type = allDay ? "date" : "datetime-local";
       input.value = "";
+    });
+  }
+
+  function setupGeolocationControls() {
+    const latitude = fieldsHost.querySelector('[name="latitude"]');
+    const longitude = fieldsHost.querySelector('[name="longitude"]');
+    const useLocation = $("#useCurrentLocation");
+    const permissionHint = $("#locationPermissionHint");
+    const mapPreview = $("#mapPreview");
+    const mapFrame = $("#locationMap");
+    const openMapLink = $("#openMapLink");
+
+    const updateMapPreview = () => {
+      const lat = Number(latitude.value);
+      const lon = Number(longitude.value);
+      if (!latitude.value || !longitude.value || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        mapPreview.hidden = true;
+        mapFrame.removeAttribute("src");
+        openMapLink.href = "#";
+        return;
+      }
+
+      const latPadding = 0.01;
+      const lonPadding = 0.01;
+      const west = Math.max(-180, lon - lonPadding);
+      const east = Math.min(180, lon + lonPadding);
+      const south = Math.max(-90, lat - latPadding);
+      const north = Math.min(90, lat + latPadding);
+      const bbox = `${west.toFixed(6)},${south.toFixed(6)},${east.toFixed(6)},${north.toFixed(6)}`;
+      mapFrame.src = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${encodeURIComponent(`${lat.toFixed(6)},${lon.toFixed(6)}`)}`;
+      openMapLink.href = `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lon.toFixed(6)}#map=16/${lat.toFixed(6)}/${lon.toFixed(6)}`;
+      mapPreview.hidden = false;
+    };
+
+    latitude.addEventListener("input", updateMapPreview);
+    longitude.addEventListener("input", updateMapPreview);
+    updateMapPreview();
+
+    if (window.isSecureContext === false || !navigator.geolocation) {
+      useLocation.disabled = true;
+      permissionHint.textContent = "Use HTTPS or localhost to enable optional current-location access";
+      return;
+    }
+
+    useLocation.addEventListener("click", () => {
+      useLocation.disabled = true;
+      useLocation.querySelector("span:last-child").textContent = "Requesting location…";
+      permissionHint.textContent = "Waiting for your browser to grant or deny location permission";
+
+      navigator.geolocation.getCurrentPosition((position) => {
+        latitude.value = position.coords.latitude.toFixed(6);
+        longitude.value = position.coords.longitude.toFixed(6);
+        updateMapPreview();
+        useLocation.disabled = false;
+        useLocation.querySelector("span:last-child").textContent = "Use my current location";
+        permissionHint.textContent = "Location added from your browser. You can edit either coordinate.";
+        setStatus("Current location added", "success");
+        scheduleGenerate();
+      }, (error) => {
+        useLocation.disabled = false;
+        useLocation.querySelector("span:last-child").textContent = "Use my current location";
+        let message = "Could not determine your location";
+        if (error.code === error.PERMISSION_DENIED) message = "Location permission denied. Coordinates can still be entered manually.";
+        if (error.code === error.POSITION_UNAVAILABLE) message = "Your location is unavailable. Coordinates can still be entered manually.";
+        if (error.code === error.TIMEOUT) message = "Location request timed out. Coordinates can still be entered manually.";
+        permissionHint.textContent = message;
+        setStatus(message, "error");
+      }, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000
+      });
     });
   }
 

@@ -51,6 +51,8 @@ func TestHostedWebsite(t *testing.T) {
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
 		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
 		{"/app.js", "application/javascript; charset=utf-8", "window.isSecureContext"},
+		{"/app.js", "application/javascript; charset=utf-8", "Use my current location"},
+		{"/app.js", "application/javascript; charset=utf-8", "openstreetmap.org/export/embed.html"},
 	}
 
 	for _, test := range tests {
@@ -144,14 +146,17 @@ func TestSecurityHeaders(t *testing.T) {
 	response := httptest.NewRecorder()
 	testHandler().ServeHTTP(response, request)
 
-	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=(self)" {
-		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=(self)")
+	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=(self), geolocation=(self)" {
+		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=(self), geolocation=(self)")
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' data: blob:") {
 		t.Fatalf("unexpected Content-Security-Policy: %q", got)
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-ancestors *") {
 		t.Fatalf("hosted website should allow iframe embedding: %q", got)
+	}
+	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-src 'self' https://www.openstreetmap.org https://openstreetmap.org") {
+		t.Fatalf("map preview should be allowed by CSP: %q", got)
 	}
 	if got := response.Header().Get("X-Frame-Options"); got != "" {
 		t.Fatalf("hosted website should not set X-Frame-Options: %q", got)

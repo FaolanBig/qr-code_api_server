@@ -300,7 +300,7 @@ The service decodes and re-encodes the supplied value as a data URI. Decoded fil
 }
 ```
 
-Latitude must be -90 to 90. Longitude must be -180 to 180.
+Latitude must be -90 to 90. Longitude must be -180 to 180. In Big QR Studio, coordinates can be entered manually or filled by explicitly choosing **Use my current location**; browser geolocation permission is only requested after that button is used. A live OpenStreetMap preview appears when valid coordinates are present.
 
 ## Error responses
 
