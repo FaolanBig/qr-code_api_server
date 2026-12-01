@@ -6,7 +6,7 @@ The machine-readable OpenAPI 3.1 specification is available publicly at `/openap
 
 ## Authentication
 
-API-key authentication is enabled by default. Set `API_KEY_ENABLED=false` to allow every API endpoint without credentials. When enabled, use one of these headers:
+The bare `/api/v1` API always requires an API key. `API_KEY_ENABLED=true` makes the hosted website collect the key; `API_KEY_ENABLED=false` hides the website key field and serves the website through a server-side keyless route instead. The setting does not disable authentication on `/api/v1`. Use one of these headers:
 
 ```text
 X-API-Key: your-secret-api-key
@@ -18,7 +18,7 @@ or:
 Authorization: Bearer your-secret-api-key
 ```
 
-When enabled, `API_KEY` must contain at least 16 characters. Authentication failures return `401 Unauthorized`:
+`API_KEY` is always required and must contain at least 16 characters. Authentication failures return `401 Unauthorized`:
 
 ```json
 {
@@ -28,6 +28,21 @@ When enabled, `API_KEY` must contain at least 16 characters. Authentication fail
   }
 }
 ```
+
+## Rate limiting
+
+The server applies one fixed-window limit independently to every IP address. By default, an IP is allowed 60 requests per 60-second window across all HTTP routes. Configure `RATE_LIMIT_REQUESTS`, `RATE_LIMIT_WINDOW`, and `RATE_LIMIT_ENABLED`. When exceeded, the server responds with `429 Too Many Requests`, includes `Retry-After`, and returns:
+
+```json
+{
+  "error": {
+    "code": "Too Many Requests",
+    "message": "rate limit exceeded; retry later"
+  }
+}
+```
+
+The response also includes `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers. We reject excess requests with a clear `429` response rather than silently dropping connections because this makes client-side retry behavior observable and does not hide load-shedding failures.
 
 ## Common generation fields
 

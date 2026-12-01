@@ -276,7 +276,8 @@
     try {
       const headers = { "Content-Type": "application/json" };
       if (key) headers["X-API-Key"] = key;
-      const response = await fetch(`/api/v1/qr/${activeType}`, {
+      const endpoint = apiKeyEnabled ? "/api/v1/qr/" : "/website/api/v1/qr/";
+      const response = await fetch(`${endpoint}${activeType}`, {
         method: "POST",
         headers,
         body: JSON.stringify(values),

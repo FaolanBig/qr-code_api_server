@@ -2,6 +2,7 @@ package config
 
 import (
 	"testing"
+	"time"
 )
 
 func TestListenAddressFromEnv(t *testing.T) {
@@ -64,15 +65,23 @@ func TestBoolFromEnvRejectsInvalidValue(t *testing.T) {
 }
 
 func TestLoadAPIKeyConfiguration(t *testing.T) {
-	t.Run("disabled allows missing key", func(t *testing.T) {
+	t.Run("disabled website key still requires configured key", func(t *testing.T) {
 		t.Setenv("API_KEY_ENABLED", "false")
 		t.Setenv("API_KEY", "")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected missing API key to be rejected")
+		}
+	})
+
+	t.Run("disabled website key accepts server key", func(t *testing.T) {
+		t.Setenv("API_KEY_ENABLED", "false")
+		t.Setenv("API_KEY", "test-api-key-123456")
 		cfg, err := Load()
 		if err != nil {
 			t.Fatal(err)
 		}
 		if cfg.APIKeyEnabled {
-			t.Fatal("API key should be disabled")
+			t.Fatal("website API key entry should be disabled")
 		}
 	})
 
@@ -89,6 +98,62 @@ func TestLoadAPIKeyConfiguration(t *testing.T) {
 		t.Setenv("API_KEY", "short")
 		if _, err := Load(); err == nil {
 			t.Fatal("expected short API key to be rejected")
+		}
+	})
+}
+
+func TestLoadRateLimitConfiguration(t *testing.T) {
+	t.Setenv("API_KEY_ENABLED", "false")
+	t.Setenv("API_KEY", "test-api-key-123456")
+	t.Run("defaults", func(t *testing.T) {
+		t.Setenv("RATE_LIMIT_ENABLED", "")
+		t.Setenv("RATE_LIMIT_REQUESTS", "")
+		t.Setenv("RATE_LIMIT_WINDOW", "")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !cfg.RateLimitEnabled {
+			t.Fatal("rate limit should be enabled by default")
+		}
+		if cfg.RateLimitRequests != 60 {
+			t.Fatalf("got %d requests, want 60", cfg.RateLimitRequests)
+		}
+		if cfg.RateLimitWindow != time.Minute {
+			t.Fatalf("got %s, want 1m", cfg.RateLimitWindow)
+		}
+	})
+
+	t.Run("configured", func(t *testing.T) {
+		t.Setenv("RATE_LIMIT_ENABLED", "false")
+		t.Setenv("RATE_LIMIT_REQUESTS", "10")
+		t.Setenv("RATE_LIMIT_WINDOW", "30s")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.RateLimitEnabled {
+			t.Fatal("rate limit should be disabled")
+		}
+		if cfg.RateLimitRequests != 10 {
+			t.Fatalf("got %d requests, want 10", cfg.RateLimitRequests)
+		}
+		if cfg.RateLimitWindow != 30*time.Second {
+			t.Fatalf("got %s, want 30s", cfg.RateLimitWindow)
+		}
+	})
+
+	t.Run("rejects non-positive request limit", func(t *testing.T) {
+		t.Setenv("RATE_LIMIT_REQUESTS", "0")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected zero rate limit to be rejected")
+		}
+	})
+
+	t.Run("rejects invalid window", func(t *testing.T) {
+		t.Setenv("RATE_LIMIT_WINDOW", "not-a-duration")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected invalid rate-limit window to be rejected")
 		}
 	})
 }
