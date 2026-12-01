@@ -119,6 +119,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(middleware.Recoverer)
 
 	r.Get("/", s.webIndex)
+	r.Get("/embed", s.webIndex)
 	r.Get("/app.css", s.webStyles)
 	r.Get("/app.js", s.webScript)
 	r.Get("/healthz", s.health)

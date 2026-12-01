@@ -32,6 +32,12 @@ func (s *Server) webIndex(w http.ResponseWriter, r *http.Request) {
 	data = bytes.ReplaceAll(data, []byte("{{API_KEY_ENABLED}}"), apiKeyEnabled)
 	data = bytes.ReplaceAll(data, []byte("{{API_KEY_PANEL_CLASS}}"), apiKeyPanelClass)
 
+	embedEnabled := []byte("false")
+	if r.URL.Path == "/embed" || r.URL.Query().Get("embed") == "1" || r.URL.Query().Get("embed") == "true" {
+		embedEnabled = []byte("true")
+	}
+	data = bytes.ReplaceAll(data, []byte("{{EMBED_ENABLED}}"), embedEnabled)
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)

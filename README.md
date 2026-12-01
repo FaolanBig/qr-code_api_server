@@ -20,6 +20,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Small, non-root container with a basic shell and `curl`
 - Public OpenAPI 3.1 specification at `/openapi.yaml`
 - Sleek interactive QR-code web studio hosted alongside the API at `/` and publicly available at [Big QR Studio](https://qr-studio.bigvault.cloud/)
+- Embeddable QR-code generator for cross-origin iframe integrations at `/` or `/embed`
 
 ## Quick start
 
@@ -38,7 +39,24 @@ http://localhost:8080/
 
 The deployed [Big QR Studio](https://qr-studio.bigvault.cloud/) uses the new public URL.
 
-Enter the configured API key in the web interface, choose a QR type, and generate or download it. Call the health endpoint:
+Enter the configured API key in the web interface, choose a QR type, and generate or download it.
+
+Embed the full interactive generator on another website:
+
+```html
+<iframe
+  src="https://qr-studio.bigvault.cloud/embed"
+  title="QR code generator"
+  width="100%"
+  height="720"
+  style="border: 0"
+  allow="clipboard-write"
+></iframe>
+```
+
+The `/embed` route uses a compact layout for framed pages. Adding `?embed=1` to `/` provides the same layout if you prefer to keep the site's root URL.
+
+Call the health endpoint:
 
 ```bash
 curl http://localhost:8080/healthz

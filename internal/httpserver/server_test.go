@@ -44,6 +44,8 @@ func TestHostedWebsite(t *testing.T) {
 	}{
 		{"/", "text/html; charset=utf-8", "Big QR Studio"},
 		{"/", "text/html; charset=utf-8", "API key (optional)"},
+		{"/embed", "text/html; charset=utf-8", `data-embed="true"`},
+		{"/?embed=1", "text/html; charset=utf-8", `data-embed="true"`},
 		{"/app.css", "text/css; charset=utf-8", ".app-shell"},
 		{"/app.css", "text/css; charset=utf-8", "[hidden]"},
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
@@ -147,6 +149,25 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' data: blob:") {
 		t.Fatalf("unexpected Content-Security-Policy: %q", got)
+	}
+	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-ancestors *") {
+		t.Fatalf("hosted website should allow iframe embedding: %q", got)
+	}
+	if got := response.Header().Get("X-Frame-Options"); got != "" {
+		t.Fatalf("hosted website should not set X-Frame-Options: %q", got)
+	}
+}
+
+func TestNonWebsiteRoutesRemainFramedDenied(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/api/v1", nil)
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+
+	if got := response.Header().Get("X-Frame-Options"); got != "DENY" {
+		t.Fatalf("X-Frame-Options got %q, want DENY", got)
+	}
+	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-ancestors 'none'") {
+		t.Fatalf("API route should remain framed denied: %q", got)
 	}
 }
 
