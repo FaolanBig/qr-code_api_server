@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1020">
   <title>Big QR Studio</title>
+  {{WEBSITE_FAVICON}}
   <link rel="stylesheet" href="/app.css?v=20261202c">
 </head>
 <body data-api-key-enabled="{{API_KEY_ENABLED}}" data-embed="{{EMBED_ENABLED}}">
@@ -14,9 +15,7 @@
   <main class="app-shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <span></span><span></span><span></span><span></span>
-        </div>
+        {{WEBSITE_BRAND}}
         <div>
           <strong>Big QR Studio</strong>
           <small>v2.4.1-rc</small>

@@ -83,6 +83,8 @@ The image includes `/app/assets/fallback-logo.png`, and the ConfigMap points `FA
 
 The server validates the fallback PNG and fails startup if it is missing or invalid. `LOGO_MAX_BYTES` limits custom upload and Base64 PNG sizes and defaults to `1048576`. `OPENAPI_PATH` controls the specification file, which defaults to `/app/docs/openapi.yaml` in Kubernetes and `docs/openapi.yaml` locally.
 
+Set `WEBSITE_LOGO_PATH` to an optional separate PNG path to replace the website header mark and browser tab favicon. It does not affect logos inserted into QR codes. Mount or bake the PNG at that path; the server validates it at startup and fails if it is missing or invalid.
+
 For a read-only container, mount a writable `/tmp` only if needed. Logo decoding does not write logo files or temporary data.
 
 ## Network security

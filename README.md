@@ -13,6 +13,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Number QR codes
 - Email, SMS, and geolocation QR codes as useful additional types, including browser-based location shortcuts and a map preview
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
+- Optional custom PNG website logo in the header and browser tab
 - API-key protection for `/api/v1/*` via `X-API-Key` or `Authorization: Bearer`, with configurable key entry in the hosted website
 - Configurable fixed-window rate limiting with independent limits for every IP address
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
@@ -86,6 +87,17 @@ docker run --rm --name qr-code-api \
   ghcr.io/faolanbig/qr-code-api-server:latest
 
 curl --fail http://localhost:8080/healthz
+```
+
+To use a separate website header and browser-tab logo:
+
+```bash
+docker run --rm --name qr-code-api \
+  --publish 8080:8080 \
+  --env API_KEY="replace-with-at-least-16-random-characters" \
+  --env WEBSITE_LOGO_PATH="/app/custom-logo.png" \
+  --mount type=bind,source="$(pwd)/custom-logo.png",target=/app/custom-logo.png,readonly \
+  ghcr.io/faolanbig/qr-code-api-server:latest
 ```
 
 ### Docker Compose
@@ -169,6 +181,7 @@ For complete request and response documentation, see [API documentation](docs/ap
 | `RATE_LIMIT_REQUESTS` | No | `60` | Maximum requests allowed per IP during each rate-limit window |
 | `RATE_LIMIT_WINDOW` | No | `1m` | Fixed rate-limit window duration |
 | `FALLBACK_LOGO_PATH` | No | `assets/fallback-logo.png` | PNG used when `show_logo=true` has no custom logo |
+| `WEBSITE_LOGO_PATH` | No | none | Optional separate PNG shown in the website header and browser tab; must be a valid PNG |
 | `LOGO_MAX_BYTES` | No | `1048576` | Maximum custom or fallback PNG size |
 | `BATCH_MAX_ITEMS` | No | `100` | Maximum number of QR codes generated in one batch request |
 | `OPENAPI_PATH` | No | `docs/openapi.yaml` | OpenAPI specification file served at `/openapi.yaml` |
@@ -244,3 +257,4 @@ LICENSE                     MIT license
 - No built-in horizontal scaling state is required; generation is stateless.
 - Custom logos must be PNG images with dimensions between 16×16 and 1024×1024 pixels.
 - The configured fallback logo is loaded at startup and must be a valid PNG.
+- When `WEBSITE_LOGO_PATH` is set, it must point to a valid PNG with dimensions between 16×16 and 1024×1024 pixels.

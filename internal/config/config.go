@@ -14,6 +14,7 @@ type Config struct {
 	APIKey            string
 	APIKeyEnabled     bool
 	FallbackLogoPath  string
+	WebsiteLogoPath   string
 	LogoMaxBytes      int
 	OpenAPIPath       string
 	CopyrightText     string
@@ -68,6 +69,7 @@ func Load() (Config, error) {
 	if fallbackLogoPath == "" {
 		fallbackLogoPath = "assets/fallback-logo.png"
 	}
+	websiteLogoPath := strings.TrimSpace(os.Getenv("WEBSITE_LOGO_PATH"))
 
 	logoMaxBytes, err := intFromEnv("LOGO_MAX_BYTES", 1024*1024)
 	if err != nil {
@@ -117,7 +119,8 @@ func Load() (Config, error) {
 
 	return Config{
 		Address: address, APIKey: apiKey, APIKeyEnabled: apiKeyEnabled,
-		FallbackLogoPath: fallbackLogoPath, LogoMaxBytes: logoMaxBytes, OpenAPIPath: openAPIPath,
+		FallbackLogoPath: fallbackLogoPath, WebsiteLogoPath: websiteLogoPath,
+		LogoMaxBytes: logoMaxBytes, OpenAPIPath: openAPIPath,
 		CopyrightText: copyrightText, CopyrightEnabled: copyrightEnabled,
 		ReadTimeout: readTimeout, WriteTimeout: writeTimeout,
 		IdleTimeout: idleTimeout, ShutdownTimeout: shutdownTimeout,

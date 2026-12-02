@@ -20,6 +20,7 @@ services:
       RATE_LIMIT_REQUESTS: "${RATE_LIMIT_REQUESTS:-60}"
       RATE_LIMIT_WINDOW: "${RATE_LIMIT_WINDOW:-1m}"
       FALLBACK_LOGO_PATH: "${FALLBACK_LOGO_PATH:-/app/assets/fallback-logo.png}"
+      WEBSITE_LOGO_PATH: "${WEBSITE_LOGO_PATH:-}"
       LOGO_MAX_BYTES: "${LOGO_MAX_BYTES:-1048576}"
       BATCH_MAX_ITEMS: "${BATCH_MAX_ITEMS:-100}"
       OPENAPI_PATH: "${OPENAPI_PATH:-/app/docs/openapi.yaml}"

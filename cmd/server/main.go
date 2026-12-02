@@ -30,6 +30,18 @@ func main() {
 		logger.Error("fallback logo is invalid", "path", cfg.FallbackLogoPath, "error", err)
 		os.Exit(1)
 	}
+	var websiteLogo []byte
+	if cfg.WebsiteLogoPath != "" {
+		websiteLogo, err = os.ReadFile(cfg.WebsiteLogoPath)
+		if err != nil {
+			logger.Error("website logo could not be read", "path", cfg.WebsiteLogoPath, "error", err)
+			os.Exit(1)
+		}
+		if _, err := qr.ValidatePNGLogo(websiteLogo, cfg.LogoMaxBytes); err != nil {
+			logger.Error("website logo is invalid", "path", cfg.WebsiteLogoPath, "error", err)
+			os.Exit(1)
+		}
+	}
 
 	openAPISpec, err := os.ReadFile(cfg.OpenAPIPath)
 	if err != nil {
@@ -45,6 +57,7 @@ func main() {
 			httpserver.WithAPIKeyEnabled(true),
 			httpserver.WithWebsiteAPIKeyEnabled(cfg.APIKeyEnabled),
 			httpserver.WithFallbackLogo(fallbackLogo),
+			httpserver.WithWebsiteLogo(websiteLogo),
 			httpserver.WithLogoMaxBytes(cfg.LogoMaxBytes),
 			httpserver.WithBatchMaxItems(cfg.BatchMaxItems),
 			httpserver.WithOpenAPISpec(openAPISpec),
