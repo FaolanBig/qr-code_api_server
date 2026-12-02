@@ -5,15 +5,74 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/FaolanBig/qr-code_api_server/internal/config"
 	"github.com/FaolanBig/qr-code_api_server/internal/httpserver"
 	qr "github.com/FaolanBig/qr-code_api_server/internal/qrcode"
 )
+
+func healthcheckURL(address string) (string, error) {
+	address = strings.TrimSpace(address)
+	if address == "" {
+		address = ":8080"
+	}
+
+	if port, err := strconv.Atoi(address); err == nil {
+		if port < 1 || port > 65535 {
+			return "", fmt.Errorf("invalid listen port %d", port)
+		}
+		return fmt.Sprintf("http://127.0.0.1:%d/healthz", port), nil
+	}
+
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return "", fmt.Errorf("invalid listen address %q: %w", address, err)
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+
+	return fmt.Sprintf("http://%s/healthz", net.JoinHostPort(host, port)), nil
+}
+
+func runHealthcheck(address string) error {
+	probeURL, err := healthcheckURL(address)
+	if err != nil {
+		return err
+	}
+
+	client := &http.Client{Timeout: 2 * time.Second}
+	response, err := client.Get(probeURL)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("health endpoint returned status %d", response.StatusCode)
+	}
+	return nil
+}
+
+func runHealthcheckMode() bool {
+	if len(os.Args) != 2 || os.Args[1] != "--healthcheck" {
+		return false
+	}
+	if err := runHealthcheck(os.Getenv("LISTEN_ADDRESS")); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Exit(0)
+	return false
+}
 
 func readStartupFile(path string, maxBytes int) ([]byte, error) {
 	file, err := os.Open(path)
@@ -33,6 +92,8 @@ func readStartupFile(path string, maxBytes int) ([]byte, error) {
 }
 
 func main() {
+	runHealthcheckMode()
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg, err := config.Load()
 	if err != nil {
