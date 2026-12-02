@@ -14,6 +14,9 @@
   const apiKeyInput = $("#apiKey");
   const keyStatus = $("#keyStatus");
   const apiKeyEnabled = document.body.dataset.apiKeyEnabled === "true";
+  const typeNav = $(".type-nav");
+  const typeMenu = $("#typeMenu");
+  const typeSelect = $("#typeSelect");
 
   let activeType = "url";
   let currentDataUri = "";
@@ -599,32 +602,109 @@
   $("#singleModeButton").addEventListener("click", () => setBatchMode(false));
   $("#batchModeButton").addEventListener("click", () => setBatchMode(true));
 
-  document.querySelectorAll(".type-button").forEach((button) => {
-    button.addEventListener("click", () => {
-      if (lastRequest) {
-        lastRequest.abort();
-        lastRequest = null;
-      }
-      setLoading(false);
+  function selectType(type) {
+    const button = document.querySelector(`.type-button[data-type="${type}"]`);
+    if (!button) return;
 
-      document.querySelectorAll(".type-button").forEach((item) => item.classList.remove("active"));
-      button.classList.add("active");
-      document.querySelectorAll(".type-button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-      activeType = button.dataset.type;
-      $("#typeTitle").textContent = typeLabels[activeType];
-      qrPreview.hidden = true;
-      qrPreview.removeAttribute("src");
-      qrPreview.tabIndex = -1;
-      qrPreview.setAttribute("aria-disabled", "true");
-      emptyState.hidden = false;
-      currentDataUri = "";
-      downloadButton.disabled = true;
-      copyButton.disabled = true;
-      setStatus("Choose the details for your QR code");
-      renderForm();
-      if (batchMode) setBatchMode(true);
-    });
+    if (lastRequest) {
+      lastRequest.abort();
+      lastRequest = null;
+    }
+    setLoading(false);
+
+    document.querySelectorAll(".type-button").forEach((item) => item.classList.remove("active"));
+    button.classList.add("active");
+    document.querySelectorAll(".type-button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    activeType = type;
+    $("#typeTitle").textContent = typeLabels[activeType];
+    qrPreview.hidden = true;
+    qrPreview.removeAttribute("src");
+    qrPreview.tabIndex = -1;
+    qrPreview.setAttribute("aria-disabled", "true");
+    emptyState.hidden = false;
+    currentDataUri = "";
+    downloadButton.disabled = true;
+    copyButton.disabled = true;
+    setStatus("Choose the details for your QR code");
+    renderForm();
+    if (batchMode) setBatchMode(true);
+  }
+
+  document.querySelectorAll(".type-button").forEach((button) => {
+    button.addEventListener("click", () => selectType(button.dataset.type));
   });
+
+  typeSelect.addEventListener("change", () => {
+    if (typeSelect.value) selectType(typeSelect.value);
+  });
+
+  function syncResponsiveTypeNav() {
+    const buttons = Array.from(typeNav.querySelectorAll(".type-button"));
+    if (!buttons.length) return;
+
+    buttons.forEach((button) => button.hidden = false);
+    typeMenu.hidden = true;
+    typeSelect.replaceChildren();
+
+    const availableWidth = typeNav.clientWidth;
+    if (availableWidth <= 0) return;
+
+    const gap = parseFloat(getComputedStyle(typeNav).columnGap)
+      || parseFloat(getComputedStyle(typeNav).gap)
+      || 4;
+    let naturalWidth = 0;
+    buttons.forEach((button, index) => {
+      naturalWidth += button.offsetWidth + (index > 0 ? gap : 0);
+    });
+    if (naturalWidth <= availableWidth) return;
+
+    typeMenu.hidden = false;
+    const menuWidth = typeMenu.offsetWidth || 132;
+    let usedWidth = 0;
+    let visibleCount = 0;
+
+    buttons.forEach((button) => {
+      const separatorWidth = visibleCount > 0 ? gap : 0;
+      if (usedWidth + separatorWidth + button.offsetWidth + gap + menuWidth <= availableWidth) {
+        usedWidth += separatorWidth + button.offsetWidth;
+        visibleCount++;
+      }
+    });
+
+    if (visibleCount === buttons.length) {
+      typeMenu.hidden = true;
+      return;
+    }
+
+    const overflowTypes = [];
+    buttons.forEach((button, index) => {
+      if (index >= visibleCount) {
+        button.hidden = true;
+        overflowTypes.push({
+          value: button.dataset.type,
+          label: typeLabels[button.dataset.type]
+        });
+      }
+    });
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "More types";
+    placeholder.disabled = true;
+    typeSelect.appendChild(placeholder);
+    overflowTypes.forEach(({ value, label }) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      typeSelect.appendChild(option);
+    });
+
+    if (overflowTypes.some(({ value }) => value === activeType)) {
+      typeSelect.value = activeType;
+    } else {
+      typeSelect.value = "";
+    }
+  }
 
   $("#size").addEventListener("input", (event) => {
     $("#sizeOutput").textContent = `${event.target.value} px`;
@@ -690,4 +770,11 @@
   }
 
   renderForm();
+  syncResponsiveTypeNav();
+  window.addEventListener("resize", () => {
+    window.requestAnimationFrame(syncResponsiveTypeNav);
+  });
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(syncResponsiveTypeNav).observe(typeNav);
+  }
 })();
