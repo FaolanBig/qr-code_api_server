@@ -56,6 +56,8 @@ func TestHostedWebsite(t *testing.T) {
 		{"/app.js", "application/javascript; charset=utf-8", "window.isSecureContext"},
 		{"/app.js", "application/javascript; charset=utf-8", "syncResponsiveTypeNav"},
 		{"/app.js", "application/javascript; charset=utf-8", `qrPreview.addEventListener("click", copyQR)`},
+		{"/app.js", "application/javascript; charset=utf-8", "if (batchMode)"},
+		{"/app.js", "application/javascript; charset=utf-8", "Batch inputs changed — press Generate QR code"},
 		{"/app.js", "application/javascript; charset=utf-8", "Use my current location"},
 		{"/app.js", "application/javascript; charset=utf-8", "openstreetmap.org/export/embed.html"},
 	}

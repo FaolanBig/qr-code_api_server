@@ -11,6 +11,7 @@
   const generateButton = $("#generateButton");
   const downloadButton = $("#downloadButton");
   const copyButton = $("#copyButton");
+  const liveBadge = $("#liveBadge");
   const apiKeyInput = $("#apiKey");
   const keyStatus = $("#keyStatus");
   const apiKeyEnabled = document.body.dataset.apiKeyEnabled === "true";
@@ -488,6 +489,23 @@
 
   function scheduleGenerate() {
     clearTimeout(debounceTimer);
+    debounceTimer = null;
+    if (batchMode) {
+      if (lastRequest) {
+        lastRequest.abort();
+        lastRequest = null;
+        setLoading(false);
+      }
+      batchBlob = null;
+      downloadButton.disabled = true;
+      qrPreview.hidden = true;
+      emptyState.hidden = false;
+      emptyState.querySelector("strong").textContent = "Batch ready to generate";
+      emptyState.querySelector("span").textContent = "Press Generate QR code to create the batch ZIP";
+      $("#previewMeta").textContent = "Batch";
+      setStatus("Batch inputs changed — press Generate QR code");
+      return;
+    }
     debounceTimer = setTimeout(() => generate(false), 550);
   }
 
@@ -573,6 +591,13 @@
   });
 
   function setBatchMode(enabled) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+    if (lastRequest) {
+      lastRequest.abort();
+      lastRequest = null;
+      setLoading(false);
+    }
     batchMode = enabled;
     batchBlob = null;
     $("#singleModeButton").classList.toggle("active", !enabled);
@@ -597,6 +622,7 @@
     downloadButton.disabled = true;
     copyButton.disabled = true;
     $("#downloadButton span:last-child").textContent = enabled ? "Download ZIP" : "Download PNG";
+    liveBadge.textContent = enabled ? "Manual" : "Live";
   }
 
   $("#singleModeButton").addEventListener("click", () => setBatchMode(false));
@@ -709,6 +735,11 @@
   $("#size").addEventListener("input", (event) => {
     $("#sizeOutput").textContent = `${event.target.value} px`;
     $("#previewMeta").textContent = `${event.target.value} × ${event.target.value} px`;
+    if (batchMode) scheduleGenerate();
+  });
+
+  $("#recovery").addEventListener("change", () => {
+    if (batchMode) scheduleGenerate();
   });
 
   $("#showLogo").addEventListener("change", (event) => {
@@ -746,6 +777,12 @@
     }
     keyStatus.className = "status-dot online";
     keyStatus.title = "API key ready for this page";
+    if (batchMode) {
+      batchBlob = null;
+      downloadButton.disabled = true;
+      setStatus("API key ready — press Generate QR code", "success");
+      return;
+    }
     setStatus("API key ready — generate a QR code", "success");
     generate(false);
   });
