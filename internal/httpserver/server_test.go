@@ -53,6 +53,7 @@ func TestHostedWebsite(t *testing.T) {
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
 		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
 		{"/app.js", "application/javascript; charset=utf-8", "window.isSecureContext"},
+		{"/app.js", "application/javascript; charset=utf-8", `qrPreview.addEventListener("click", copyQR)`},
 		{"/app.js", "application/javascript; charset=utf-8", "Use my current location"},
 		{"/app.js", "application/javascript; charset=utf-8", "openstreetmap.org/export/embed.html"},
 	}

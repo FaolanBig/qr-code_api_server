@@ -386,7 +386,10 @@ input[type="range"] {
     rgba(5, 8, 16, .25);
   background-size: 24px 24px;
 }
-.preview-stage img { width: min(82%, 340px); aspect-ratio: 1; object-fit: contain; border-radius: 8px; image-rendering: pixelated; }
+.preview-stage img { width: min(82%, 340px); aspect-ratio: 1; object-fit: contain; border-radius: 8px; image-rendering: pixelated; transition: box-shadow .15s ease, filter .15s ease; }
+.preview-stage img[aria-disabled="false"] { cursor: pointer; }
+.preview-stage img[aria-disabled="false"]:hover,
+.preview-stage img[aria-disabled="false"]:focus-visible { box-shadow: 0 0 0 3px rgba(139, 124, 246, .28); filter: brightness(1.03); outline: none; }
 .empty-state { display: flex; flex-direction: column; align-items: center; color: #69738a; text-align: center; }
 .empty-state strong { margin-top: 15px; color: #9da6b8; font-size: 12px; }
 .empty-state span { margin-top: 5px; font-size: 10px; }
