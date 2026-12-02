@@ -5,7 +5,7 @@
 Pull:
 
 ```bash
-docker pull ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc
+docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
 ```
 
 Run:
@@ -15,7 +15,7 @@ docker run --rm \
   --name qr-code-api \
   --publish 127.0.0.1:8080:8080 \
   --env API_KEY="$(openssl rand -base64 32)" \
-  ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc
+  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
 ```
 
 The container image:
@@ -71,7 +71,7 @@ kubectl apply -k deploy/kubernetes
 The example Deployment references:
 
 ```text
-ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc
+ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
 ```
 
 Use a versioned release tag or, preferably, an approved `ghcr.io/faolanbig/qr-code-api-server@sha256:<digest>` image reference. Replace the example version tag after verifying the published image signature and provenance.

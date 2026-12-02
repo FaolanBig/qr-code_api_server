@@ -2,7 +2,7 @@ name: qr-code-api
 
 services:
   api:
-    image: "${QR_CODE_API_IMAGE:-ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc}"
+    image: "${QR_CODE_API_IMAGE:-ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc}"
     pull_policy: missing
     restart: unless-stopped
     init: true

@@ -27,7 +27,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc
+          image: ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
