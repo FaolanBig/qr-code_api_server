@@ -53,6 +53,7 @@ func TestHostedWebsite(t *testing.T) {
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
 		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
 		{"/app.js", "application/javascript; charset=utf-8", "window.isSecureContext"},
+		{"/app.js", "application/javascript; charset=utf-8", `qrPreview.addEventListener("click", copyQR)`},
 		{"/app.js", "application/javascript; charset=utf-8", "Use my current location"},
 		{"/app.js", "application/javascript; charset=utf-8", "openstreetmap.org/export/embed.html"},
 	}
@@ -148,8 +149,8 @@ func TestSecurityHeaders(t *testing.T) {
 	response := httptest.NewRecorder()
 	testHandler().ServeHTTP(response, request)
 
-	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=(self), geolocation=(self)" {
-		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=(self), geolocation=(self)")
+	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=*, geolocation=(self)" {
+		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=*, geolocation=(self)")
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' data: blob:") {
 		t.Fatalf("unexpected Content-Security-Policy: %q", got)
@@ -350,7 +351,7 @@ func TestAPIIndexVersion(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("got status %d: %s", response.Code, response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), `"version":"v2.3.0-rc"`) {
+	if !strings.Contains(response.Body.String(), `"version":"v2.4.0-rc"`) {
 		t.Fatalf("unexpected API index: %s", response.Body.String())
 	}
 }

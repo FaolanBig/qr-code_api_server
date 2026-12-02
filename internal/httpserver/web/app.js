@@ -468,8 +468,10 @@
       if (lastRequest !== request) return;
       downloadButton.disabled = false;
       copyButton.disabled = false;
+      qrPreview.tabIndex = 0;
+      qrPreview.setAttribute("aria-disabled", "false");
       $("#previewMeta").textContent = `${body.qr_code.size} × ${body.qr_code.size} px`;
-      setStatus("Ready — click download to save", "success");
+      setStatus("Ready — click the QR code to copy or download to save", "success");
     } catch (error) {
       if (error.name === "AbortError" || lastRequest !== request) return;
       setStatus(error.message, "error");
@@ -538,6 +540,7 @@
       setStatus("Image copying requires HTTPS or localhost. Use Download PNG instead.", "error");
       return;
     }
+
     if (!navigator.clipboard || typeof navigator.clipboard.write !== "function" || typeof window.ClipboardItem !== "function") {
       setStatus("This browser does not support copying images. Use Download PNG instead.", "error");
       return;
@@ -582,6 +585,8 @@
         : "CSV/XLSX should use existing API field names as column headers.";
     qrPreview.hidden = true;
     qrPreview.removeAttribute("src");
+    qrPreview.tabIndex = -1;
+    qrPreview.setAttribute("aria-disabled", "true");
     emptyState.hidden = false;
     emptyState.querySelector("strong").textContent = "Your QR code appears here";
     emptyState.querySelector("span").textContent = enabled ? "Add batch inputs to get started" : "Add your content to get started";
@@ -604,10 +609,13 @@
 
       document.querySelectorAll(".type-button").forEach((item) => item.classList.remove("active"));
       button.classList.add("active");
+      document.querySelectorAll(".type-button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
       activeType = button.dataset.type;
       $("#typeTitle").textContent = typeLabels[activeType];
       qrPreview.hidden = true;
       qrPreview.removeAttribute("src");
+      qrPreview.tabIndex = -1;
+      qrPreview.setAttribute("aria-disabled", "true");
       emptyState.hidden = false;
       currentDataUri = "";
       downloadButton.disabled = true;
@@ -669,6 +677,13 @@
   generateButton.addEventListener("click", () => generate(true));
   downloadButton.addEventListener("click", downloadQR);
   copyButton.addEventListener("click", copyQR);
+  qrPreview.addEventListener("click", copyQR);
+  qrPreview.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      copyQR();
+    }
+  });
 
   if (!apiKeyEnabled) {
     apiKeyInput.value = "";
