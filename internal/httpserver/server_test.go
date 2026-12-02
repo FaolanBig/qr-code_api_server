@@ -106,6 +106,60 @@ func TestWebsiteAPIKeyVisibility(t *testing.T) {
 	})
 }
 
+func TestWebsiteCustomLogo(t *testing.T) {
+	logo := makeServerTestPNG(t)
+	handler := New("test-api-key-123456", nil, WithWebsiteLogo(logo)).Handler()
+
+	indexRequest := httptest.NewRequest(http.MethodGet, "/", nil)
+	indexResponse := httptest.NewRecorder()
+	handler.ServeHTTP(indexResponse, indexRequest)
+
+	indexBody := indexResponse.Body.String()
+	if !strings.Contains(indexBody, `rel="icon" type="image/png" href="/site-logo.png"`) {
+		t.Fatal("custom website logo should configure the browser tab favicon")
+	}
+	if !strings.Contains(indexBody, `class="brand-logo" src="/site-logo.png"`) {
+		t.Fatal("custom website logo should replace the sidebar brand mark")
+	}
+	if strings.Contains(indexBody, `class="brand-mark"`) {
+		t.Fatal("default brand mark should be hidden when a custom website logo is configured")
+	}
+
+	logoRequest := httptest.NewRequest(http.MethodGet, "/site-logo.png", nil)
+	logoResponse := httptest.NewRecorder()
+	handler.ServeHTTP(logoResponse, logoRequest)
+	if logoResponse.Code != http.StatusOK {
+		t.Fatalf("website logo got status %d, want 200", logoResponse.Code)
+	}
+	if got := logoResponse.Header().Get("Content-Type"); got != "image/png" {
+		t.Fatalf("website logo content type got %q, want image/png", got)
+	}
+	if !bytes.Equal(logoResponse.Body.Bytes(), logo) {
+		t.Fatal("served website logo does not match configured logo")
+	}
+}
+
+func TestWebsiteCustomLogoDisabledByDefault(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	response := httptest.NewRecorder()
+	testHandler().ServeHTTP(response, request)
+
+	body := response.Body.String()
+	if strings.Contains(body, `rel="icon"`) {
+		t.Fatal("default website should not configure a custom favicon")
+	}
+	if !strings.Contains(body, `class="brand-mark"`) {
+		t.Fatal("default website should retain the built-in brand mark")
+	}
+
+	logoRequest := httptest.NewRequest(http.MethodGet, "/site-logo.png", nil)
+	logoResponse := httptest.NewRecorder()
+	testHandler().ServeHTTP(logoResponse, logoRequest)
+	if logoResponse.Code != http.StatusNotFound {
+		t.Fatalf("unconfigured website logo got status %d, want 404", logoResponse.Code)
+	}
+}
+
 func TestWebsiteKeylessModeKeepsBareAPIProtected(t *testing.T) {
 	server := New("test-api-key-123456", nil, WithWebsiteAPIKeyEnabled(false))
 	handler := server.Handler()

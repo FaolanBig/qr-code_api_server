@@ -38,6 +38,17 @@ func (s *Server) webIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	data = bytes.ReplaceAll(data, []byte("{{EMBED_ENABLED}}"), embedEnabled)
 
+	websiteFavicon := []byte("")
+	websiteBrand := []byte(`<div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>`)
+	if len(s.websiteLogo) > 0 {
+		websiteFavicon = []byte(`<link rel="icon" type="image/png" href="/site-logo.png">`)
+		websiteBrand = []byte(`<img class="brand-logo" src="/site-logo.png" alt="" aria-hidden="true">`)
+	}
+	data = bytes.ReplaceAll(data, []byte("{{WEBSITE_FAVICON}}"), websiteFavicon)
+	data = bytes.ReplaceAll(data, []byte("{{WEBSITE_BRAND}}"), websiteBrand)
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
@@ -50,6 +61,18 @@ func (s *Server) webStyles(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) webScript(w http.ResponseWriter, r *http.Request) {
 	serveEmbeddedAsset(w, "web/app.js", "application/javascript; charset=utf-8", false)
+}
+
+func (s *Server) webLogo(w http.ResponseWriter, r *http.Request) {
+	if len(s.websiteLogo) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(s.websiteLogo)
 }
 
 func serveEmbeddedAsset(w http.ResponseWriter, name, contentType string, cache bool) {

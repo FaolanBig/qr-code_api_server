@@ -28,6 +28,7 @@ type Server struct {
 	apiKeyEnabled        bool
 	websiteAPIKeyEnabled bool
 	fallbackLogo         []byte
+	websiteLogo          []byte
 	logoMaxBytes         int
 	openAPISpec          []byte
 	copyrightText        string
@@ -63,6 +64,12 @@ type ServerOption func(*Server)
 func WithFallbackLogo(data []byte) ServerOption {
 	return func(server *Server) {
 		server.fallbackLogo = data
+	}
+}
+
+func WithWebsiteLogo(data []byte) ServerOption {
+	return func(server *Server) {
+		server.websiteLogo = data
 	}
 }
 
@@ -132,6 +139,7 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/embed", s.webIndex)
 	r.Get("/app.css", s.webStyles)
 	r.Get("/app.js", s.webScript)
+	r.Get("/site-logo.png", s.webLogo)
 	r.Get("/healthz", s.health)
 	r.Get("/readyz", s.ready)
 	r.Get("/openapi.yaml", s.openAPI)

@@ -68,6 +68,13 @@ button, select, input[type="range"] { cursor: pointer; }
 }
 .brand strong { display: block; font-size: 15px; letter-spacing: -.01em; }
 .brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 8px;
+  object-fit: contain;
+}
 .brand-mark {
   display: grid;
   grid-template-columns: repeat(2, 7px);

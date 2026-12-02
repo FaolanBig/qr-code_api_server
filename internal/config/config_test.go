@@ -192,6 +192,33 @@ func TestLoadBatchMaxItems(t *testing.T) {
 	})
 }
 
+func TestLoadWebsiteLogoPath(t *testing.T) {
+	t.Setenv("API_KEY_ENABLED", "false")
+	t.Setenv("API_KEY", "test-api-key-123456")
+
+	t.Run("default", func(t *testing.T) {
+		t.Setenv("WEBSITE_LOGO_PATH", "")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.WebsiteLogoPath != "" {
+			t.Fatalf("got %q, want no website logo path", cfg.WebsiteLogoPath)
+		}
+	})
+
+	t.Run("configured", func(t *testing.T) {
+		t.Setenv("WEBSITE_LOGO_PATH", "/app/assets/custom-logo.png")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.WebsiteLogoPath != "/app/assets/custom-logo.png" {
+			t.Fatalf("got %q, want configured website logo path", cfg.WebsiteLogoPath)
+		}
+	})
+}
+
 func TestListenAddressFromEnvRejectsInvalidValues(t *testing.T) {
 	for _, value := range []string{"0", "65536", "localhost", "localhost:not-a-port", "127.0.0.1:"} {
 		t.Run(value, func(t *testing.T) {
