@@ -125,7 +125,7 @@ The Compose configuration runs a versioned image read-only with dropped capabili
 
 ## API overview
 
-The bare `/api/v1/*` API always requires a valid API key. `API_KEY_ENABLED=true` makes the hosted web interface collect an API key and call `/api/v1/*`; `API_KEY_ENABLED=false` hides the key field and lets the website use a server-side website route, while `/api/v1/*` remains protected. `API_KEY` is always required and must contain at least 32 characters and must not be a known placeholder or low-entropy value. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
+The bare `/api/v1/*` API always requires a valid API key. `API_KEY_ENABLED=true` makes the hosted web interface collect an API key and call `/api/v1/*`; `API_KEY_ENABLED=false` hides the key field and lets the website use a server-side website route, while `/api/v1/*` remains protected. `API_KEY` is always required and must contain at least 32 characters and must not be a known placeholder or low-entropy value. Public application endpoints include `/`, `/embed`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
 
 ```text
 POST /api/v1/qr/url
@@ -239,7 +239,12 @@ internal/qrcode/            Payload builders and PNG rendering
 internal/httpserver/web/    Embedded interactive web interface
 assets/                     Default and fallback image assets
 deploy/kubernetes/          Kubernetes manifests and Kustomize entry point
-docs/                       API and deployment documentation
+docs/                       API, deployment, OpenAPI, and release documentation
+docs/releases/              Historical release notes
+tests/                      Additional HTTP and integration test assets
+workato/                    Workato SDK-format connector
+compose.yaml                Hardened Docker Compose deployment
+SECURITY-REVIEW.md          Security findings, remediations, and residual requirements
 Dockerfile                  Multi-stage, non-root container image
 LICENSE                     MIT license
 ```

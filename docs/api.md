@@ -118,7 +118,7 @@ Multipart request:
 
 ```bash
 curl --fail --request POST http://localhost:8080/api/v1/qr/url \
-  --header 'X-API-Key: replace-with-at-least-16-random-characters' \
+  --header "X-API-Key: ${API_KEY}" \
   --form 'url=https://example.com' \
   --form 'show_logo=true' \
   --form 'size=256' \
