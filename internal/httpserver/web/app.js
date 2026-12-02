@@ -604,6 +604,7 @@
 
       document.querySelectorAll(".type-button").forEach((item) => item.classList.remove("active"));
       button.classList.add("active");
+      document.querySelectorAll(".type-button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
       activeType = button.dataset.type;
       $("#typeTitle").textContent = typeLabels[activeType];
       qrPreview.hidden = true;

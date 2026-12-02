@@ -45,11 +45,11 @@ func (s *Server) webIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) webStyles(w http.ResponseWriter, r *http.Request) {
-	serveEmbeddedAsset(w, "web/app.css", "text/css; charset=utf-8", true)
+	serveEmbeddedAsset(w, "web/app.css", "text/css; charset=utf-8", false)
 }
 
 func (s *Server) webScript(w http.ResponseWriter, r *http.Request) {
-	serveEmbeddedAsset(w, "web/app.js", "application/javascript; charset=utf-8", true)
+	serveEmbeddedAsset(w, "web/app.js", "application/javascript; charset=utf-8", false)
 }
 
 func serveEmbeddedAsset(w http.ResponseWriter, name, contentType string, cache bool) {
