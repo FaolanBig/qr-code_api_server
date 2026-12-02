@@ -353,7 +353,7 @@ func TestAPIIndexVersion(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("got status %d: %s", response.Code, response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), `"version":"v2.4.0-rc"`) {
+	if !strings.Contains(response.Body.String(), `"version":"v2.4.1-rc"`) {
 		t.Fatalf("unexpected API index: %s", response.Body.String())
 	}
 }
