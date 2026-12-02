@@ -1,6 +1,7 @@
 package qrcode
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -12,6 +13,9 @@ func TestURLPayload(t *testing.T) {
 	}
 	if _, err := URLPayload("ftp://example.com"); err == nil {
 		t.Fatal("expected unsupported URL scheme to fail")
+	}
+	if _, err := URLPayload("https://user:password@example.com"); err == nil {
+		t.Fatal("expected URL credentials to fail")
 	}
 }
 
@@ -82,5 +86,16 @@ func TestSuggestedTypePayloads(t *testing.T) {
 				t.Fatalf("payload = %q, %v", payload, err)
 			}
 		})
+	}
+}
+
+func TestFiniteGeolocationCoordinates(t *testing.T) {
+	for _, coordinates := range [][2]float64{
+		{math.NaN(), 0},
+		{0, math.Inf(1)},
+	} {
+		if _, err := GeolocationPayload(coordinates[0], coordinates[1], ""); err == nil {
+			t.Fatalf("expected non-finite coordinates to fail: %+v", coordinates)
+		}
 	}
 }

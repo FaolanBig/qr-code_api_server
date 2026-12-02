@@ -1,30 +1,25 @@
-FROM golang:1.24-alpine AS build
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY vendor ./vendor
 COPY cmd ./cmd
 COPY internal ./internal
-RUN CGO_ENABLED=0 go build -mod=vendor -trimpath -ldflags="-s -w" -o /out/qrcode-api ./cmd/server
+COPY assets ./assets
+COPY docs/openapi.yaml ./docs/openapi.yaml
+RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -mod=vendor -trimpath -ldflags="-s -w" -o /out/qrcode-api ./cmd/server
 
-FROM debian:12-slim
+FROM scratch
 
 LABEL org.opencontainers.image.title="QR Code API Server" \
-      org.opencontainers.image.version="v2.4.2-rc"
-
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && \
-    rm -rf /var/lib/apt/lists/* && \
-    groupadd --system app && useradd --system --gid app --create-home app
+      org.opencontainers.image.version="v2.5.0-hardened-rc"
 
 WORKDIR /app
-COPY --from=build --chown=app:app /out/qrcode-api /app/qrcode-api
-COPY --chown=app:app assets /app/assets
-COPY --chown=app:app docs/openapi.yaml /app/docs/openapi.yaml
+COPY --from=build --chown=65532:65532 /out/qrcode-api /app/qrcode-api
+COPY --from=build --chown=65532:65532 /src/assets /app/assets
+COPY --from=build --chown=65532:65532 /src/docs/openapi.yaml /app/docs/openapi.yaml
 
-USER app
+USER 65532:65532
 EXPOSE 8080
-
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD port="${LISTEN_ADDRESS:-8080}"; port="${port##*:}"; curl --fail --silent --show-error "http://127.0.0.1:${port}/healthz" >/dev/null || exit 1
 
 ENTRYPOINT ["/app/qrcode-api"]

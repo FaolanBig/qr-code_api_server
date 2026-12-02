@@ -111,6 +111,16 @@ func TestValidatePNGLogo(t *testing.T) {
 	if _, err := DecodeBase64PNG(base64.StdEncoding.EncodeToString(logo), 1024*1024); err != nil {
 		t.Fatal(err)
 	}
+
+	oversizedHeader := []byte{
+		0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n',
+		0, 0, 0, 13,
+		'I', 'H', 'D', 'R',
+		0, 0, 8, 0, 0, 0, 8, 0,
+	}
+	if _, err := ValidatePNGLogo(oversizedHeader, 1024*1024); err == nil {
+		t.Fatal("expected PNG dimensions to be rejected before full image decode")
+	}
 }
 
 func TestGenerateValidation(t *testing.T) {
@@ -119,5 +129,8 @@ func TestGenerateValidation(t *testing.T) {
 	}
 	if _, err := Generate("text", "Hello", ImageOptions{Size: 256, Recovery: "extreme"}); err == nil {
 		t.Fatal("expected recovery level to be rejected")
+	}
+	if _, err := Generate("text", strings.Repeat("A", maxPayloadBytes+1), ImageOptions{Size: 256, Recovery: "medium"}); err == nil {
+		t.Fatal("expected oversized payload to be rejected")
 	}
 }

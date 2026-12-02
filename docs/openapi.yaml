@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: QR Code API
-  version: "v2.4.2-rc"
+  version: "v2.5.0-hardened-rc"
   description: |
     Stateless API for generating PNG QR codes. API generation endpoints accept
     JSON or multipart/form-data, may optionally require an API key, and return the PNG directly
@@ -356,7 +356,7 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: API key with at least 16 characters. Required for every /api/v1 endpoint; API_KEY_ENABLED=false only hides the key field from the hosted website.
+      description: Cryptographically random API key with at least 32 characters. Required for every /api/v1 endpoint; API_KEY_ENABLED=false only hides the key field from the hosted website.
     BearerAuth:
       type: http
       scheme: bearer
@@ -389,7 +389,7 @@ components:
           type: string
         version:
           type: string
-          enum: [v2.4.2-rc]
+          enum: [v2.5.0-hardened-rc]
         endpoints:
           type: array
           items:
