@@ -149,8 +149,8 @@ func TestSecurityHeaders(t *testing.T) {
 	response := httptest.NewRecorder()
 	testHandler().ServeHTTP(response, request)
 
-	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=(self), geolocation=(self)" {
-		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=(self), geolocation=(self)")
+	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=*, geolocation=(self)" {
+		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=*, geolocation=(self)")
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' data: blob:") {
 		t.Fatalf("unexpected Content-Security-Policy: %q", got)

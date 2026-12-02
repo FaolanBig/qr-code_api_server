@@ -541,13 +541,6 @@
       return;
     }
 
-    qrPreview.addEventListener("click", copyQR);
-    qrPreview.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        copyQR();
-      }
-    });
     if (!navigator.clipboard || typeof navigator.clipboard.write !== "function" || typeof window.ClipboardItem !== "function") {
       setStatus("This browser does not support copying images. Use Download PNG instead.", "error");
       return;
@@ -684,6 +677,13 @@
   generateButton.addEventListener("click", () => generate(true));
   downloadButton.addEventListener("click", downloadQR);
   copyButton.addEventListener("click", copyQR);
+  qrPreview.addEventListener("click", copyQR);
+  qrPreview.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      copyQR();
+    }
+  });
 
   if (!apiKeyEnabled) {
     apiKeyInput.value = "";
