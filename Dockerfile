@@ -21,5 +21,7 @@ COPY --from=build --chown=65532:65532 /src/docs/openapi.yaml /app/docs/openapi.y
 
 USER 65532:65532
 EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["/app/qrcode-api", "--healthcheck"]
 
 ENTRYPOINT ["/app/qrcode-api"]

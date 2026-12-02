@@ -24,7 +24,6 @@ The container image:
 - Uses a scratch runtime with no shell or package manager.
 - Runs as the non-root numeric user `65532:65532`.
 - Exposes port `8080`.
-- Includes a Docker health check for `/healthz`.
 - Includes `assets/fallback-logo.png` and validates it at startup.
 - Includes `docs/openapi.yaml` and serves it publicly at `/openapi.yaml`.
 - Is stateless and requires no mounted volumes.
@@ -114,7 +113,7 @@ Rotate the API key by updating the `qr-code-api` Secret:
 
 ```bash
 kubectl -n default create secret generic qr-code-api \
-  --from-literal=api-key="a-new-random-key-at-least-16-characters" \
+  --from-literal=api-key="$(openssl rand -base64 32)" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl -n default rollout restart deployment/qr-code-api
