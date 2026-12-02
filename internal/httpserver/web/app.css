@@ -232,10 +232,24 @@ button, select, input[type="range"] { cursor: pointer; }
 }
 .site-footer {
   margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   padding-top: 24px;
   color: var(--muted);
   font-size: 12px;
-  text-align: right;
+}
+.site-footer a {
+  color: #aaa2fa;
+  text-decoration: none;
+}
+.site-footer a:hover,
+.site-footer a:focus-visible {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .workspace-header {
   min-height: 62px;
