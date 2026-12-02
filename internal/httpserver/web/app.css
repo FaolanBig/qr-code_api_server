@@ -98,6 +98,42 @@ button, select, input[type="range"] { cursor: pointer; }
   display: none;
 }
 
+.type-menu {
+  flex: 0 0 auto;
+  margin-left: 4px;
+}
+.type-menu select {
+  width: 132px;
+  height: 38px;
+  border: 1px solid rgba(139, 124, 246, .28);
+  border-radius: 9px;
+  outline: none;
+  padding: 0 30px 0 10px;
+  color: #ddd8ff;
+  background: rgba(139, 124, 246, .12);
+  font-size: 12px;
+  font-weight: 800;
+}
+.type-menu select:focus {
+  border-color: rgba(139, 124, 246, .58);
+  box-shadow: 0 0 0 3px rgba(139, 124, 246, .07);
+}
+.type-menu select option {
+  background: #151b2b;
+  color: var(--text);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .type-button {
   flex: 0 0 auto;
   width: auto;

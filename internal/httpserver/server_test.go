@@ -50,9 +50,11 @@ func TestHostedWebsite(t *testing.T) {
 		{"/?embed=1", "text/html; charset=utf-8", `data-embed="true"`},
 		{"/app.css", "text/css; charset=utf-8", ".app-shell"},
 		{"/app.css", "text/css; charset=utf-8", "[hidden]"},
+		{"/app.css", "text/css; charset=utf-8", ".type-menu"},
 		{"/app.js", "application/javascript; charset=utf-8", "async function generate"},
 		{"/app.js", "application/javascript; charset=utf-8", "await qrPreview.decode()"},
 		{"/app.js", "application/javascript; charset=utf-8", "window.isSecureContext"},
+		{"/app.js", "application/javascript; charset=utf-8", "syncResponsiveTypeNav"},
 		{"/app.js", "application/javascript; charset=utf-8", `qrPreview.addEventListener("click", copyQR)`},
 		{"/app.js", "application/javascript; charset=utf-8", "Use my current location"},
 		{"/app.js", "application/javascript; charset=utf-8", "openstreetmap.org/export/embed.html"},
@@ -351,7 +353,7 @@ func TestAPIIndexVersion(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("got status %d: %s", response.Code, response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), `"version":"v2.4.0-rc"`) {
+	if !strings.Contains(response.Body.String(), `"version":"v2.4.1-rc"`) {
 		t.Fatalf("unexpected API index: %s", response.Body.String())
 	}
 }

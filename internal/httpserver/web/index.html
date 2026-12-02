@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1020">
   <title>Big QR Studio</title>
-  <link rel="stylesheet" href="/app.css?v=20261202b">
+  <link rel="stylesheet" href="/app.css?v=20261202c">
 </head>
 <body data-api-key-enabled="{{API_KEY_ENABLED}}" data-embed="{{EMBED_ENABLED}}">
   <div class="ambient ambient-one"></div>
@@ -19,7 +19,7 @@
         </div>
         <div>
           <strong>Big QR Studio</strong>
-          <small>v2.4.0-rc</small>
+          <small>v2.4.1-rc</small>
         </div>
       </div>
 
@@ -35,6 +35,10 @@
         <button class="type-button" data-type="number" type="button" aria-pressed="false"><span class="type-icon">#</span><span>Number</span></button>
         <button class="type-button" data-type="geolocation" type="button" aria-pressed="false"><span class="type-icon">⌖</span><span>Location</span></button>
         <button class="type-button" data-type="file" type="button" aria-pressed="false"><span class="type-icon">⇧</span><span>Small file</span></button>
+        <label id="typeMenu" class="type-menu" aria-label="More QR code types" hidden>
+          <span class="sr-only">More QR code types</span>
+          <select id="typeSelect"></select>
+        </label>
       </nav>
 
       <div class="key-panel{{API_KEY_PANEL_CLASS}}">
@@ -158,6 +162,6 @@
   </main>
 
 
-  <script src="/app.js?v=20261202b" defer></script>
+  <script src="/app.js?v=20261202c" defer></script>
 </body>
 </html>
