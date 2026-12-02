@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -114,6 +115,14 @@ func TestLoadAPIKeyConfiguration(t *testing.T) {
 		t.Setenv("API_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
 		if _, err := Load(); err == nil {
 			t.Fatal("expected low-entropy API key to be rejected")
+		}
+	})
+
+	t.Run("rejects oversized key", func(t *testing.T) {
+		t.Setenv("API_KEY_ENABLED", "true")
+		t.Setenv("API_KEY", strings.Repeat("A1b2C3d4E5f6G7h8", 65))
+		if _, err := Load(); err == nil {
+			t.Fatal("expected oversized API key to be rejected")
 		}
 	})
 }

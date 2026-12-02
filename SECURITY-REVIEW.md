@@ -28,7 +28,7 @@ No critical or high-severity vulnerability remains in the reviewed code and depe
 - `.env.example` leaves `API_KEY` empty.
 - Startup now requires a key of at least 32 characters.
 - Startup rejects known placeholder text and low distinct-character values.
-- API-key comparisons hash the candidate and configured value before fixed-length constant-time comparison.
+- API-key candidates are bounded and compared directly against the configured key using fixed-size constant-time byte comparison.
 - Kubernetes and Docker deployment examples now use Secret generation with `openssl rand -base64 32`.
 
 ### 2. Mutable build and runtime artifacts

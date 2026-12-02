@@ -1,8 +1,8 @@
 package httpserver
 
 import (
-	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/binary"
 	"encoding/json"
 	"log/slog"
 	"math"
@@ -13,6 +13,30 @@ import (
 	"sync"
 	"time"
 )
+
+const maxAPIKeyBytes = 1024
+
+func constantTimeAPIKeyMatch(candidate, configured string) bool {
+	if len(candidate) == 0 || len(candidate) > maxAPIKeyBytes ||
+		len(configured) == 0 || len(configured) > maxAPIKeyBytes {
+		return false
+	}
+
+	var candidateBytes [maxAPIKeyBytes + 2]byte
+	var configuredBytes [maxAPIKeyBytes + 2]byte
+	binary.BigEndian.PutUint16(candidateBytes[:2], uint16(len(candidate)))
+	binary.BigEndian.PutUint16(configuredBytes[:2], uint16(len(configured)))
+	copy(candidateBytes[2:], candidate)
+	copy(configuredBytes[2:], configured)
+
+	// API keys are high-entropy bearer secrets, not user passwords. Compare
+	// fixed-size representations directly rather than using a password hash.
+	match := 0
+	subtle.WithDataIndependentTiming(func() {
+		match = subtle.ConstantTimeCompare(candidateBytes[:], configuredBytes[:])
+	})
+	return match == 1
+}
 
 type ipRateWindow struct {
 	count   int
@@ -202,9 +226,7 @@ func (s *Server) apiKeyMiddleware(next http.Handler) http.Handler {
 			}
 		}
 
-		candidateHash := sha256.Sum256([]byte(candidate))
-		configuredHash := sha256.Sum256([]byte(s.apiKey))
-		valid := len(candidate) > 0 && subtle.ConstantTimeCompare(candidateHash[:], configuredHash[:]) == 1
+		valid := len(candidate) > 0 && constantTimeAPIKeyMatch(candidate, s.apiKey)
 		if !valid {
 			writeError(w, http.StatusUnauthorized, "invalid or missing API key")
 			return

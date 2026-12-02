@@ -164,6 +164,9 @@ func validateAPIKey(apiKey string) error {
 	if len(apiKey) < 32 {
 		return fmt.Errorf("API_KEY must be at least 32 characters")
 	}
+	if len(apiKey) > 1024 {
+		return fmt.Errorf("API_KEY must not exceed 1024 characters")
+	}
 
 	lower := strings.ToLower(apiKey)
 	for _, placeholder := range []string{

@@ -480,6 +480,26 @@ func TestAPIKeyRequired(t *testing.T) {
 	}
 }
 
+func TestConstantTimeAPIKeyMatch(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		candidate  string
+		configured string
+		want       bool
+	}{
+		{name: "exact match", candidate: "A7vP9xL2mN4kR8qT6sW1zC5hY3bF0dGJ", configured: "A7vP9xL2mN4kR8qT6sW1zC5hY3bF0dGJ", want: true},
+		{name: "different key", candidate: "A7vP9xL2mN4kR8qT6sW1zC5hY3bF0dGX", configured: "A7vP9xL2mN4kR8qT6sW1zC5hY3bF0dGJ", want: false},
+		{name: "empty candidate", candidate: "", configured: "A7vP9xL2mN4kR8qT6sW1zC5hY3bF0dGJ", want: false},
+		{name: "oversized candidate", candidate: strings.Repeat("A", maxAPIKeyBytes+1), configured: "A7vP9xL2mN4kR8qT6sW1zC5hY3bF0dGJ", want: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := constantTimeAPIKeyMatch(test.candidate, test.configured); got != test.want {
+				t.Fatalf("constantTimeAPIKeyMatch() = %t, want %t", got, test.want)
+			}
+		})
+	}
+}
+
 func TestAPIIndexVersion(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/", nil)
 	request.Header.Set("X-API-Key", "test-api-key-123456")
