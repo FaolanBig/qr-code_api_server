@@ -1,4 +1,4 @@
-# QR Code API Server — v2.4.1-rc
+# QR Code API Server — v2.4.2-rc
 
 A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, supports optional API-key protection, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
 
@@ -14,6 +14,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Email, SMS, and geolocation QR codes as useful additional types, including browser-based location shortcuts and a map preview
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
 - Optional custom PNG website logo in the header and browser tab
+- Batch generation requires an explicit Generate QR code action and does not create preview requests while editing batch inputs
 - API-key protection for `/api/v1/*` via `X-API-Key` or `Authorization: Bearer`, with configurable key entry in the hosted website
 - Configurable fixed-window rate limiting with independent limits for every IP address
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
@@ -164,7 +165,7 @@ Successful responses contain the generated PNG inside the JSON response:
 }
 ```
 
-For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.4.1-rc.md](docs/releases/v2.4.1-rc.md).
+For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.4.2-rc.md](docs/releases/v2.4.2-rc.md).
 
 ## Configuration
 
