@@ -54,4 +54,13 @@ class ConnectorTest < Minitest::Test
     assert_in_delta(-0.1278, context.payload['longitude'])
     assert_equal false, context.payload['show_logo']
   end
+
+  def test_base_url_requires_https
+    base_uri = CONNECTOR[:connection][:base_uri]
+
+    assert_equal 'https://qr.example.com', base_uri.call({ 'base_url' => 'https://qr.example.com/' })
+    assert_raises(RuntimeError) do
+      base_uri.call({ 'base_url' => 'http://qr.example.com' })
+    end
+  end
 end

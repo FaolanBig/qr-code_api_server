@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -13,6 +15,23 @@ import (
 	qr "github.com/FaolanBig/qr-code_api_server/internal/qrcode"
 )
 
+func readStartupFile(path string, maxBytes int) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(io.LimitReader(file, int64(maxBytes)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxBytes {
+		return nil, fmt.Errorf("file exceeds maximum size of %d bytes", maxBytes)
+	}
+	return data, nil
+}
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg, err := config.Load()
@@ -21,7 +40,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	fallbackLogo, err := os.ReadFile(cfg.FallbackLogoPath)
+	fallbackLogo, err := readStartupFile(cfg.FallbackLogoPath, cfg.LogoMaxBytes)
 	if err != nil {
 		logger.Error("fallback logo could not be read", "path", cfg.FallbackLogoPath, "error", err)
 		os.Exit(1)
@@ -32,7 +51,7 @@ func main() {
 	}
 	var websiteLogo []byte
 	if cfg.WebsiteLogoPath != "" {
-		websiteLogo, err = os.ReadFile(cfg.WebsiteLogoPath)
+		websiteLogo, err = readStartupFile(cfg.WebsiteLogoPath, cfg.LogoMaxBytes)
 		if err != nil {
 			logger.Error("website logo could not be read", "path", cfg.WebsiteLogoPath, "error", err)
 			os.Exit(1)
@@ -43,7 +62,7 @@ func main() {
 		}
 	}
 
-	openAPISpec, err := os.ReadFile(cfg.OpenAPIPath)
+	openAPISpec, err := readStartupFile(cfg.OpenAPIPath, 10*1024*1024)
 	if err != nil {
 		logger.Error("OpenAPI specification could not be read", "path", cfg.OpenAPIPath, "error", err)
 		os.Exit(1)
@@ -56,6 +75,7 @@ func main() {
 			logger,
 			httpserver.WithAPIKeyEnabled(true),
 			httpserver.WithWebsiteAPIKeyEnabled(cfg.APIKeyEnabled),
+			httpserver.WithTrustedProxyCIDRs(cfg.TrustedProxyCIDRs),
 			httpserver.WithFallbackLogo(fallbackLogo),
 			httpserver.WithWebsiteLogo(websiteLogo),
 			httpserver.WithLogoMaxBytes(cfg.LogoMaxBytes),
@@ -64,9 +84,11 @@ func main() {
 			httpserver.WithCopyright(cfg.CopyrightText, cfg.CopyrightEnabled),
 			httpserver.WithRateLimit(cfg.RateLimitEnabled, cfg.RateLimitRequests, cfg.RateLimitWindow),
 		).Handler(),
-		ReadTimeout:  cfg.ReadTimeout,
-		WriteTimeout: cfg.WriteTimeout,
-		IdleTimeout:  cfg.IdleTimeout,
+		ReadTimeout:       cfg.ReadTimeout,
+		ReadHeaderTimeout: cfg.ReadTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
+		MaxHeaderBytes:    32 << 10,
 	}
 
 	shutdownSignal := make(chan os.Signal, 1)

@@ -18,7 +18,7 @@ or:
 Authorization: Bearer your-secret-api-key
 ```
 
-`API_KEY` is always required and must contain at least 16 characters. Authentication failures return `401 Unauthorized`:
+`API_KEY` is always required and must contain at least 32 characters. It must not be a placeholder or low-entropy value. Authentication failures return `401 Unauthorized`:
 
 ```json
 {

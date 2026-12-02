@@ -3,6 +3,7 @@ package qrcode
 import (
 	"encoding/base64"
 	"fmt"
+	"math"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -31,6 +32,12 @@ func URLPayload(rawURL string) (string, error) {
 	}
 	if parsed.Host == "" {
 		return "", fmt.Errorf("url must include a host")
+	}
+	if parsed.User != nil {
+		return "", fmt.Errorf("url must not include credentials")
+	}
+	if parsed.Opaque != "" {
+		return "", fmt.Errorf("url must be hierarchical")
 	}
 	return parsed.String(), nil
 }
@@ -249,6 +256,9 @@ func SMSPayload(phone, body string) (string, error) {
 	if strings.ContainsAny(phone, "\r\n") {
 		return "", fmt.Errorf("phone must not contain line breaks")
 	}
+	if strings.ContainsAny(body, "\r\n") {
+		body = strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ").Replace(body)
+	}
 	payload := "smsto:" + phone
 	if body != "" {
 		payload += ":" + body
@@ -257,6 +267,12 @@ func SMSPayload(phone, body string) (string, error) {
 }
 
 func GeolocationPayload(latitude, longitude float64, label string) (string, error) {
+	if math.IsNaN(latitude) || math.IsInf(latitude, 0) {
+		return "", fmt.Errorf("latitude must be a finite number")
+	}
+	if math.IsNaN(longitude) || math.IsInf(longitude, 0) {
+		return "", fmt.Errorf("longitude must be a finite number")
+	}
 	if latitude < -90 || latitude > 90 {
 		return "", fmt.Errorf("latitude must be between -90 and 90")
 	}

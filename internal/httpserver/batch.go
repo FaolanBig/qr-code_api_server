@@ -17,6 +17,8 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+const maxBatchZipBytes = 64 << 20
+
 type batchRequest struct {
 	Items    []map[string]any `json:"items,omitempty"`
 	Values   string           `json:"values,omitempty"`
@@ -52,8 +54,12 @@ func (s *Server) batchQR(w http.ResponseWriter, r *http.Request) {
 	} else if !decodeJSON(w, r, &body) {
 		return
 	}
+	if len(body.Items) > s.batchMaxItems {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("batch contains %d inputs; maximum is %d", len(body.Items), s.batchMaxItems))
+		return
+	}
 
-	items, err := s.batchItems(payloadType, body, inputFile, inputFilename)
+	items, err := s.batchItems(payloadType, body, inputFile, inputFilename, s.batchMaxItems)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -120,6 +126,10 @@ func (s *Server) batchQR(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "unable to finalize batch ZIP")
 		return
 	}
+	if zipBuffer.Len() > maxBatchZipBytes {
+		writeError(w, http.StatusRequestEntityTooLarge, "batch ZIP exceeds maximum size")
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=qr-batch-%s-%d.zip", payloadType, time.Now().Unix()))
@@ -135,6 +145,7 @@ func (s *Server) decodeBatchMultipart(w http.ResponseWriter, r *http.Request, bo
 		writeError(w, http.StatusBadRequest, "invalid multipart request: "+err.Error())
 		return nil, nil, "", false
 	}
+	defer r.MultipartForm.RemoveAll()
 
 	for name, values := range r.MultipartForm.Value {
 		if len(values) == 0 {
@@ -182,10 +193,14 @@ func (s *Server) decodeBatchMultipart(w http.ResponseWriter, r *http.Request, bo
 			writeError(w, http.StatusBadRequest, "unable to open uploaded logo")
 			return nil, nil, "", false
 		}
-		logo, err = io.ReadAll(io.LimitReader(file, 10*1024*1024+1))
+		logo, err = io.ReadAll(io.LimitReader(file, int64(s.logoMaxBytes)+1))
 		file.Close()
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "unable to read uploaded logo")
+			return nil, nil, "", false
+		}
+		if len(logo) > s.logoMaxBytes {
+			writeError(w, http.StatusBadRequest, "logo exceeds maximum size")
 			return nil, nil, "", false
 		}
 		break
@@ -213,20 +228,33 @@ func (s *Server) decodeBatchMultipart(w http.ResponseWriter, r *http.Request, bo
 			writeError(w, http.StatusBadRequest, "unable to read batch file")
 			return nil, nil, "", false
 		}
+		if len(input) > int(bodyLimit) {
+			writeError(w, http.StatusBadRequest, "batch file exceeds maximum size")
+			return nil, nil, "", false
+		}
 		inputName = files[0].Filename
 		break
+	}
+	for fieldName := range r.MultipartForm.File {
+		recognized := fieldName == "logo" || fieldName == "logo_file" ||
+			fieldName == "batch_file" || fieldName == "csv_file" ||
+			fieldName == "xlsx_file" || fieldName == "file"
+		if !recognized {
+			writeError(w, http.StatusBadRequest, "unknown multipart file: "+fieldName)
+			return nil, nil, "", false
+		}
 	}
 	return logo, input, inputName, true
 }
 
-func (s *Server) batchItems(payloadType string, body batchRequest, input []byte, inputName string) ([]map[string]any, error) {
+func (s *Server) batchItems(payloadType string, body batchRequest, input []byte, inputName string, maxItems int) ([]map[string]any, error) {
 	if len(input) > 0 {
 		lowerName := strings.ToLower(inputName)
 		switch {
 		case strings.HasSuffix(lowerName, ".csv"):
-			return parseBatchCSV(input)
+			return parseBatchCSV(input, maxItems)
 		case strings.HasSuffix(lowerName, ".xlsx"):
-			return parseBatchXLSX(input)
+			return parseBatchXLSX(input, maxItems)
 		default:
 			return nil, fmt.Errorf("batch file must be .csv or .xlsx")
 		}
@@ -244,6 +272,9 @@ func (s *Server) batchItems(payloadType string, body batchRequest, input []byte,
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
+		}
+		if len(items) >= maxItems {
+			return nil, fmt.Errorf("batch contains %d inputs; maximum is %d", len(items)+1, maxItems)
 		}
 		item := map[string]any{}
 		if payloadType == "geolocation" {
@@ -287,18 +318,37 @@ func (s *Server) batchItems(payloadType string, body batchRequest, input []byte,
 	return items, nil
 }
 
-func parseBatchCSV(data []byte) ([]map[string]any, error) {
+func parseBatchCSV(data []byte, maxItems int) ([]map[string]any, error) {
 	reader := csv.NewReader(bytes.NewReader(data))
 	reader.FieldsPerRecord = -1
-	records, err := reader.ReadAll()
-	if err != nil {
-		return nil, fmt.Errorf("invalid CSV: %w", err)
+	records := make([][]string, 0, maxItems+1)
+	for {
+		record, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("invalid CSV: %w", err)
+		}
+		if len(records) == 0 {
+			records = append(records, record)
+			continue
+		}
+		if len(records)-1 >= maxItems {
+			return nil, fmt.Errorf("batch contains %d inputs; maximum is %d", len(records), maxItems)
+		}
+		records = append(records, record)
 	}
 	return recordsToItems(records)
 }
 
-func parseBatchXLSX(data []byte) ([]map[string]any, error) {
-	workbook, err := excelize.OpenReader(bytes.NewReader(data))
+func parseBatchXLSX(data []byte, maxItems int) ([]map[string]any, error) {
+	workbook, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{
+		RawCellValue:      true,
+		UnzipSizeLimit:    12 << 20,
+		UnzipXMLSizeLimit: 8 << 20,
+		TmpDir:            "/tmp",
+	})
 	if err != nil {
 		return nil, fmt.Errorf("invalid XLSX: %w", err)
 	}
@@ -307,16 +357,72 @@ func parseBatchXLSX(data []byte) ([]map[string]any, error) {
 	if name == "" {
 		return nil, fmt.Errorf("XLSX contains no worksheets")
 	}
-	records, err := workbook.GetRows(name)
+	rows, err := workbook.Rows(name)
 	if err != nil {
 		return nil, fmt.Errorf("unable to read XLSX worksheet: %w", err)
 	}
-	return recordsToItems(records)
+	defer rows.Close()
+
+	var headers []string
+	items := make([]map[string]any, 0, maxItems)
+	rowIndex := 0
+	for rows.Next() {
+		record, err := rows.Columns(excelize.Options{RawCellValue: true})
+		if err != nil {
+			return nil, fmt.Errorf("unable to read XLSX row: %w", err)
+		}
+		if rowIndex == 0 {
+			headers = make([]string, len(record))
+			for index, header := range record {
+				headers[index] = strings.TrimPrefix(strings.TrimSpace(header), "\ufeff")
+			}
+			if len(headers) > 100 {
+				return nil, fmt.Errorf("batch file contains more than 100 columns")
+			}
+			rowIndex++
+			continue
+		}
+		if len(items) >= maxItems {
+			return nil, fmt.Errorf("batch contains %d inputs; maximum is %d", len(items)+1, maxItems)
+		}
+		item := map[string]any{}
+		empty := true
+		for index, header := range headers {
+			if header == "" {
+				continue
+			}
+			value := ""
+			if index < len(record) {
+				value = strings.TrimSpace(record[index])
+			}
+			if value != "" {
+				empty = false
+			}
+			item[header] = value
+		}
+		if !empty {
+			items = append(items, item)
+		}
+		rowIndex++
+	}
+	if err := rows.Error(); err != nil {
+		return nil, fmt.Errorf("unable to read XLSX worksheet: %w", err)
+	}
+	if len(headers) == 0 {
+		return nil, fmt.Errorf("batch file has no rows")
+	}
+	if len(items) == 0 {
+		return nil, fmt.Errorf("batch contains no inputs")
+	}
+	return items, nil
 }
 
 func recordsToItems(records [][]string) ([]map[string]any, error) {
 	if len(records) == 0 {
 		return nil, fmt.Errorf("batch file has no rows")
+	}
+	if len(records[0]) > 100 {
+		return nil, fmt.Errorf("batch file contains more than 100 columns")
 	}
 	headers := make([]string, len(records[0]))
 	for index, header := range records[0] {

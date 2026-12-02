@@ -3,6 +3,7 @@ package qrcode
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"image"
 	"image/color"
@@ -11,6 +12,11 @@ import (
 	"strings"
 
 	lib "github.com/skip2/go-qrcode"
+)
+
+const (
+	maxPayloadBytes = 4096
+	maxLogoBytes    = 10 * 1024 * 1024
 )
 
 type ImageOptions struct {
@@ -34,6 +40,15 @@ type Result struct {
 }
 
 func Generate(payloadType, payload string, options ImageOptions) (Result, error) {
+	if len(payload) == 0 {
+		return Result{}, fmt.Errorf("QR payload is empty")
+	}
+	if len(payload) > maxPayloadBytes {
+		return Result{}, fmt.Errorf("QR payload exceeds %d bytes", maxPayloadBytes)
+	}
+	if len(options.Logo) > maxLogoBytes {
+		return Result{}, fmt.Errorf("logo exceeds maximum size of %d bytes", maxLogoBytes)
+	}
 	if options.Size == 0 {
 		options.Size = 256
 	}
@@ -112,6 +127,18 @@ func ValidatePNGLogo(data []byte, maxBytes int) (image.Image, error) {
 	} else {
 		return nil, fmt.Errorf("logo must be a PNG file")
 	}
+	widthOffset, heightOffset := 16, 20
+	if len(data) < heightOffset+4 {
+		return nil, fmt.Errorf("logo is not a valid PNG image")
+	}
+	width := binary.BigEndian.Uint32(data[widthOffset : widthOffset+4])
+	height := binary.BigEndian.Uint32(data[heightOffset : heightOffset+4])
+	if width < 16 || height < 16 {
+		return nil, fmt.Errorf("logo dimensions must be at least 16x16 pixels")
+	}
+	if width > 1024 || height > 1024 {
+		return nil, fmt.Errorf("logo dimensions must not exceed 1024x1024 pixels")
+	}
 
 	img, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
@@ -132,6 +159,10 @@ func DecodeBase64PNG(value string, maxBytes int) ([]byte, error) {
 	if value == "" {
 		return nil, fmt.Errorf("logo_png_base64 is empty")
 	}
+	maxEncodedLen := base64.StdEncoding.EncodedLen(maxBytes)
+	if len(value) > maxEncodedLen {
+		return nil, fmt.Errorf("logo_png_base64 exceeds maximum size")
+	}
 	data, err := base64.StdEncoding.DecodeString(value)
 	if err != nil {
 		return nil, fmt.Errorf("logo_png_base64 is not valid base64")
@@ -147,7 +178,7 @@ func overlayLogo(qrBytes, logoBytes []byte, qrSize int) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to decode generated QR code")
 	}
-	logo, err := ValidatePNGLogo(logoBytes, 10*1024*1024)
+	logo, err := ValidatePNGLogo(logoBytes, maxLogoBytes)
 	if err != nil {
 		return nil, err
 	}

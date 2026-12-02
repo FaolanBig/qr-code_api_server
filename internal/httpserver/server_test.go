@@ -207,20 +207,37 @@ func TestSecurityHeaders(t *testing.T) {
 	response := httptest.NewRecorder()
 	testHandler().ServeHTTP(response, request)
 
-	if got := response.Header().Get("Permissions-Policy"); got != "clipboard-write=*, geolocation=(self)" {
-		t.Fatalf("Permissions-Policy got %q, want %q", got, "clipboard-write=*, geolocation=(self)")
+	if got := response.Header().Get("Permissions-Policy"); !strings.Contains(got, "camera=()") || !strings.Contains(got, "clipboard-write=(self)") {
+		t.Fatalf("unexpected Permissions-Policy: %q", got)
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "img-src 'self' data: blob:") {
 		t.Fatalf("unexpected Content-Security-Policy: %q", got)
 	}
-	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-ancestors *") {
-		t.Fatalf("hosted website should allow iframe embedding: %q", got)
+	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-ancestors 'none'") {
+		t.Fatalf("hosted root should deny framing by default: %q", got)
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-src 'self' https://www.openstreetmap.org https://openstreetmap.org") {
 		t.Fatalf("map preview should be allowed by CSP: %q", got)
 	}
-	if got := response.Header().Get("X-Frame-Options"); got != "" {
-		t.Fatalf("hosted website should not set X-Frame-Options: %q", got)
+	if got := response.Header().Get("X-Frame-Options"); got != "DENY" {
+		t.Fatalf("hosted root should set X-Frame-Options DENY: %q", got)
+	}
+	if got := response.Header().Get("Strict-Transport-Security"); got == "" {
+		t.Fatal("Strict-Transport-Security should be set")
+	}
+}
+
+func TestEmbedRouteAllowsFraming(t *testing.T) {
+	for _, path := range []string{"/embed", "/?embed=1", "/?embed=true"} {
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		response := httptest.NewRecorder()
+		testHandler().ServeHTTP(response, request)
+		if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-ancestors *") {
+			t.Errorf("%s should allow iframe embedding: %q", path, got)
+		}
+		if got := response.Header().Get("X-Frame-Options"); got != "" {
+			t.Errorf("%s should not set X-Frame-Options: %q", path, got)
+		}
 	}
 }
 
@@ -234,6 +251,9 @@ func TestNonWebsiteRoutesRemainFramedDenied(t *testing.T) {
 	}
 	if got := response.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-ancestors 'none'") {
 		t.Fatalf("API route should remain framed denied: %q", got)
+	}
+	if got := response.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("API route Cache-Control got %q, want no-store", got)
 	}
 }
 
@@ -329,6 +349,65 @@ func TestRateLimitCanBeDisabled(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("request %d got status %d while rate limit was disabled", i+1, response.Code)
 		}
+	}
+}
+
+func TestUntrustedProxyHeadersAreIgnored(t *testing.T) {
+	server := New("test-api-key-123456", nil,
+		WithAPIKeyEnabled(false),
+		WithTrustedProxyCIDRs([]string{"10.0.0.0/8"}),
+		WithRateLimit(true, 1, time.Minute),
+	)
+	handler := server.Handler()
+
+	for index, realIP := range []string{"198.51.100.10", "203.0.113.20"} {
+		request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+		request.RemoteAddr = "192.0.2.10:4321"
+		request.Header.Set("X-Real-IP", realIP)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if index == 0 && response.Code != http.StatusOK {
+			t.Fatalf("first request got status %d", response.Code)
+		}
+		if index == 1 && response.Code != http.StatusTooManyRequests {
+			t.Fatalf("spoofed proxy header should not change rate-limit identity: got status %d", response.Code)
+		}
+	}
+}
+
+func TestTrustedProxyHeadersControlRateLimitIdentity(t *testing.T) {
+	server := New("test-api-key-123456", nil,
+		WithAPIKeyEnabled(false),
+		WithTrustedProxyCIDRs([]string{"10.0.0.0/8"}),
+		WithRateLimit(true, 1, time.Minute),
+	)
+	handler := server.Handler()
+
+	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	request.RemoteAddr = "10.1.2.3:4321"
+	request.Header.Set("X-Real-IP", "198.51.100.10")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("first trusted-proxy request got status %d", response.Code)
+	}
+
+	request = httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	request.RemoteAddr = "10.1.2.3:4321"
+	request.Header.Set("X-Real-IP", "203.0.113.20")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("different trusted-proxy client should get a separate limit: status %d", response.Code)
+	}
+
+	request = httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	request.RemoteAddr = "10.1.2.3:4321"
+	request.Header.Set("X-Real-IP", "198.51.100.10")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusTooManyRequests {
+		t.Fatalf("same trusted-proxy client should be rate limited: status %d", response.Code)
 	}
 }
 

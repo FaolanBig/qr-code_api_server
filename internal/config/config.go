@@ -13,6 +13,7 @@ type Config struct {
 	Address           string
 	APIKey            string
 	APIKeyEnabled     bool
+	TrustedProxyCIDRs []string
 	FallbackLogoPath  string
 	WebsiteLogoPath   string
 	LogoMaxBytes      int
@@ -39,8 +40,8 @@ func Load() (Config, error) {
 	if apiKey == "" {
 		return Config{}, fmt.Errorf("API_KEY is required")
 	}
-	if len(apiKey) < 16 {
-		return Config{}, fmt.Errorf("API_KEY must be at least 16 characters")
+	if err := validateAPIKey(apiKey); err != nil {
+		return Config{}, err
 	}
 
 	readTimeout, err := durationFromEnv("READ_TIMEOUT", 10*time.Second)
@@ -61,6 +62,11 @@ func Load() (Config, error) {
 	}
 
 	address, err := listenAddressFromEnv("LISTEN_ADDRESS", ":8080")
+	if err != nil {
+		return Config{}, err
+	}
+
+	trustedProxyCIDRs, err := trustedProxyCIDRsFromEnv("TRUSTED_PROXY_CIDRS")
 	if err != nil {
 		return Config{}, err
 	}
@@ -113,13 +119,14 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	if batchMaxItems < 1 {
-		return Config{}, fmt.Errorf("BATCH_MAX_ITEMS must be greater than zero")
+	if batchMaxItems < 1 || batchMaxItems > 1000 {
+		return Config{}, fmt.Errorf("BATCH_MAX_ITEMS must be between 1 and 1000")
 	}
 
 	return Config{
 		Address: address, APIKey: apiKey, APIKeyEnabled: apiKeyEnabled,
-		FallbackLogoPath: fallbackLogoPath, WebsiteLogoPath: websiteLogoPath,
+		TrustedProxyCIDRs: trustedProxyCIDRs,
+		FallbackLogoPath:  fallbackLogoPath, WebsiteLogoPath: websiteLogoPath,
 		LogoMaxBytes: logoMaxBytes, OpenAPIPath: openAPIPath,
 		CopyrightText: copyrightText, CopyrightEnabled: copyrightEnabled,
 		ReadTimeout: readTimeout, WriteTimeout: writeTimeout,
@@ -151,6 +158,79 @@ func listenAddressFromEnv(name, fallback string) (string, error) {
 		return "", fmt.Errorf("%s port must be a number between 1 and 65535", name)
 	}
 	return value, nil
+}
+
+func validateAPIKey(apiKey string) error {
+	if len(apiKey) < 32 {
+		return fmt.Errorf("API_KEY must be at least 32 characters")
+	}
+
+	lower := strings.ToLower(apiKey)
+	for _, placeholder := range []string{
+		"replace", "change-me", "changeme", "example",
+		"placeholder", "secret", "test-api-key", "admin",
+		"password", "default", "123456",
+	} {
+		if strings.Contains(lower, placeholder) {
+			return fmt.Errorf("API_KEY appears to be a placeholder or weak value")
+		}
+	}
+
+	distinct := make(map[rune]struct{})
+	for _, char := range apiKey {
+		distinct[char] = struct{}{}
+	}
+	if len(distinct) < 8 {
+		return fmt.Errorf("API_KEY appears to be a weak value")
+	}
+	return nil
+}
+
+func trustedProxyCIDRsFromEnv(name string) ([]string, error) {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		return nil, nil
+	}
+
+	cidrs := make([]string, 0)
+	seen := make(map[string]struct{})
+	for _, raw := range strings.Split(value, ",") {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+
+		if ip := net.ParseIP(raw); ip != nil {
+			bits := 128
+			if ip.To4() != nil {
+				ip = ip.To4()
+				bits = 32
+			}
+			raw = fmt.Sprintf("%s/%d", ip.String(), bits)
+		}
+
+		ip, network, err := net.ParseCIDR(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%s contains invalid CIDR %q: %w", name, raw, err)
+		}
+		ones, bits := network.Mask.Size()
+		if ones == 0 {
+			return nil, fmt.Errorf("%s must not trust all addresses", name)
+		}
+		if ip.To4() != nil && bits != 32 {
+			return nil, fmt.Errorf("%s contains an invalid IPv4 CIDR %q", name, raw)
+		}
+		canonical := network.String()
+		if _, ok := seen[canonical]; ok {
+			continue
+		}
+		seen[canonical] = struct{}{}
+		cidrs = append(cidrs, canonical)
+	}
+	if len(cidrs) == 0 {
+		return nil, fmt.Errorf("%s must contain at least one CIDR", name)
+	}
+	return cidrs, nil
 }
 
 func durationFromEnv(name string, fallback time.Duration) (time.Duration, error) {

@@ -31,7 +31,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 ### Local Go
 
 ```bash
-export API_KEY="replace-with-at-least-16-random-characters"
+export API_KEY="$(openssl rand -base64 32)"
 go run ./cmd/server
 ```
 
@@ -71,7 +71,7 @@ Create a URL QR code:
 ```bash
 curl --fail --request POST http://localhost:8080/api/v1/qr/url \
   --header 'Content-Type: application/json' \
-  --header 'X-API-Key: replace-with-at-least-16-random-characters' \
+  --header "X-API-Key: ${API_KEY}" \
   --data '{"url":"https://example.com","size":256,"recovery":"medium"}' \
   | jq -r '.qr_code.data_uri' \
   | sed 's/^data:image\/png;base64,//' \
@@ -81,11 +81,11 @@ curl --fail --request POST http://localhost:8080/api/v1/qr/url \
 ### Docker
 
 ```bash
-docker pull ghcr.io/faolanbig/qr-code-api-server:latest
+docker pull ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc
 docker run --rm --name qr-code-api \
   --publish 8080:8080 \
-  --env API_KEY="replace-with-at-least-16-random-characters" \
-  ghcr.io/faolanbig/qr-code-api-server:latest
+  --env API_KEY="$(openssl rand -base64 32)" \
+  ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc
 
 curl --fail http://localhost:8080/healthz
 ```
@@ -95,10 +95,10 @@ To use a separate website header and browser-tab logo:
 ```bash
 docker run --rm --name qr-code-api \
   --publish 8080:8080 \
-  --env API_KEY="replace-with-at-least-16-random-characters" \
+  --env API_KEY="$(openssl rand -base64 32)" \
   --env WEBSITE_LOGO_PATH="/app/custom-logo.png" \
   --mount type=bind,source="$(pwd)/custom-logo.png",target=/app/custom-logo.png,readonly \
-  ghcr.io/faolanbig/qr-code-api-server:latest
+  ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc
 ```
 
 ### Docker Compose
@@ -107,7 +107,7 @@ Copy `.env.example` to `.env`, replace the placeholder API key, and start the se
 
 ```bash
 cp .env.example .env
-# Edit .env and replace API_KEY=replace-with-a-random-secret
+# Edit .env and set API_KEY to the output of: openssl rand -base64 32
 docker compose pull
 docker compose up -d
 docker compose ps
@@ -120,11 +120,11 @@ Stop and remove the service with:
 docker compose down
 ```
 
-The Compose configuration runs `ghcr.io/faolanbig/qr-code-api-server:latest` read-only with dropped capabilities. The runtime uses Debian 12 slim, while the build stage uses Go Alpine; the container runs as a non-root user, includes `/bin/sh` and `curl`, and has a built-in Docker health check.
+The Compose configuration runs a versioned image read-only with dropped capabilities and resource limits. The runtime uses a minimal scratch image, while the build stage uses the pinned Go 1.27.4 Alpine image; the container runs as a non-root numeric user and exposes health endpoints to the orchestrator.
 
 ## API overview
 
-The bare `/api/v1/*` API always requires a valid API key. `API_KEY_ENABLED=true` makes the hosted web interface collect an API key and call `/api/v1/*`; `API_KEY_ENABLED=false` hides the key field and lets the website use a server-side website route, while `/api/v1/*` remains protected. `API_KEY` is always required and must contain at least 16 characters. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
+The bare `/api/v1/*` API always requires a valid API key. `API_KEY_ENABLED=true` makes the hosted web interface collect an API key and call `/api/v1/*`; `API_KEY_ENABLED=false` hides the key field and lets the website use a server-side website route, while `/api/v1/*` remains protected. `API_KEY` is always required and must contain at least 32 characters and must not be a known placeholder or low-entropy value. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
 
 ```text
 POST /api/v1/qr/url
@@ -172,7 +172,8 @@ For complete request and response documentation, see [API documentation](docs/ap
 | Variable | Required | Default | Description |
 |---|---:|---|---|
 | `API_KEY_ENABLED` | No | `true` | Set to `false` to hide the key field and enable keyless website mode; does not disable `/api/v1` authentication |
-| `API_KEY` | Yes | none | API key; at least 16 characters |
+| `API_KEY` | Yes | none | Cryptographically random API key; at least 32 characters |
+| `TRUSTED_PROXY_CIDRS` | No | none | Comma-separated proxy CIDRs allowed to supply `X-Real-IP` or `X-Forwarded-For`; all-address trust is rejected |
 | `LISTEN_ADDRESS` | No | `:8080` | HTTP listen address; port-only values such as `8080` or `80` are accepted |
 | `READ_TIMEOUT` | No | `10s` | HTTP read timeout |
 | `WRITE_TIMEOUT` | No | `10s` | HTTP write timeout |
@@ -199,7 +200,7 @@ Create a Secret first rather than deploying the checked-in placeholder value:
 
 ```bash
 kubectl -n default create secret generic qr-code-api \
-  --from-literal=api-key="replace-with-a-cryptographically-random-key"
+  --from-literal=api-key="$(openssl rand -base64 32)"
 
 kubectl apply -f deploy/kubernetes/configmap.yaml
 kubectl apply -f deploy/kubernetes/deployment.yaml
@@ -209,7 +210,7 @@ kubectl apply -f deploy/kubernetes/service.yaml
 Or build and deploy the image, then use Kustomize:
 
 ```bash
-docker pull ghcr.io/faolanbig/qr-code-api-server:latest
+docker pull ghcr.io/faolanbig/qr-code-api-server:v2.4.2-rc
 kubectl apply -k deploy/kubernetes
 ```
 

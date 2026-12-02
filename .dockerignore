@@ -1,8 +1,11 @@
 .git
 .gitignore
 .env
+.env.*
+.github
 *.md
 coverage*
 Dockerfile*
 deploy/
+tests/
 vendor/.cache/
