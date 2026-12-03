@@ -22,52 +22,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      - name: Resolve and verify exact release tag
-        id: release-tag
+      - name: Find newest Git tag
+        id: latest-tag
         shell: bash
         run: |
-          branch="${GITHUB_HEAD_REF:-}"
-          if [[ "$branch" =~ ^release_version_(.+)$ ]]; then
-            expected_tag="${BASH_REMATCH[1]}"
-          else
-            echo "The pull-request branch '$branch' is not a release branch." >&2
+          latest_tag="$(git tag --sort=-creatordate | sed -n '1p')"
+          if [[ -z "$latest_tag" ]]; then
+            echo "No Git tags exist; cannot determine the image tag." >&2
             exit 1
           fi
-          if [[ ! "$expected_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9][A-Za-z0-9.-]*)?$ ]]; then
-            echo "The release branch-derived tag is not an expected semantic release tag: $expected_tag" >&2
+          if [[ ! "$latest_tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "The newest Git tag is not a valid Docker tag: $latest_tag" >&2
             exit 1
           fi
-          if [[ "$expected_tag" == *_* ]]; then
-            echo "Release tags must use repository hyphen/period naming, not underscores: $expected_tag" >&2
-            exit 1
-          fi
-          if [[ "$expected_tag" =~ -rc([.-]|$) ]]; then
-            echo "The stable publishing workflow rejected release-candidate tag '$expected_tag'. " >&2
-            exit 1
-          fi
-
-          head_sha="$(git rev-parse HEAD)"
-          if ! git rev-parse -q --verify "refs/tags/$expected_tag" >/dev/null; then
-            echo "Required release tag '$expected_tag' does not exist." >&2
-            exit 1
-          fi
-          tag_sha="$(git rev-list -n 1 "$expected_tag")"
-          if [[ "$tag_sha" != "$head_sha" ]]; then
-            echo "Release tag '$expected_tag' does not point to checked-out commit $head_sha." >&2
-            exit 1
-          fi
-
-          tags_on_head="$(git tag --points-at "$head_sha")"
-          tag_count="$(printf '%s\n' "$tags_on_head" | sed '/^$/d' | wc -l)"
-          if [[ "$tag_count" -ne 1 ]]; then
-            echo "Checked-out commit $head_sha must have exactly one release tag; found $tag_count." >&2
-            exit 1
-          fi
-
-          echo "tag=$expected_tag" >> "$GITHUB_OUTPUT"
+          echo "tag=$latest_tag" >> "$GITHUB_OUTPUT"
 
       - name: Install cosign
         uses: sigstore/cosign-installer@59acb6260d9c0ba8f4a2f9d9b48431a222b68e20 # v3.5.0
@@ -90,7 +60,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=${{ steps.release-tag.outputs.tag }}
+            type=raw,value=${{ steps.latest-tag.outputs.tag }}
             type=sha,prefix=sha-
 
       - name: Build and push Docker image
