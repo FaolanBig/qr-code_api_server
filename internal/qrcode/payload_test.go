@@ -53,6 +53,30 @@ func TestCalendarPayload(t *testing.T) {
 	}
 }
 
+func TestCalendarPayloadRejectsEndBeforeOrAtStart(t *testing.T) {
+	tests := []struct {
+		name    string
+		start   string
+		end     string
+		allDay  bool
+		wantErr string
+	}{
+		{"timed before", "2026-12-01T10:30:00Z", "2026-12-01T09:30:00Z", false, "end must be after start"},
+		{"timed equal", "2026-12-01T10:30:00Z", "2026-12-01T10:30:00Z", false, "end must be after start"},
+		{"all-day before", "2026-12-02", "2026-12-01", true, "end must be after start"},
+		{"all-day equal", "2026-12-02", "2026-12-02", true, "end must be after start"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := CalendarPayload("Review", "", "", test.start, test.end, "", test.allDay)
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("CalendarPayload() error = %v, want %q", err, test.wantErr)
+			}
+		})
+	}
+}
+
 func TestFileAndNumberPayload(t *testing.T) {
 	payload, err := FilePayload("hello.txt", "text/plain", "aGVsbG8=")
 	if err != nil {
