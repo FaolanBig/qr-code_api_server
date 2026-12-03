@@ -19,7 +19,11 @@ func (s *Server) webIndex(w http.ResponseWriter, r *http.Request) {
 
 	copyright := []byte("")
 	if s.copyrightEnabled {
-		copyright = []byte(`<footer class="site-footer">© ` + html.EscapeString(s.copyrightText) + `</footer>`)
+		copyright = []byte(`<footer class="site-footer">
+        <span>Copyright © ` + html.EscapeString(s.copyrightText) + `</span>
+        <a href="https://github.com/FaolanBig/qr-code_api_server" target="_blank" rel="noopener noreferrer">GitHub repository</a>
+        <a href="https://github.com/FaolanBig/qr-code_api_server/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0 license</a>
+      </footer>`)
 	}
 	data = bytes.ReplaceAll(data, []byte("{{COPYRIGHT}}"), copyright)
 

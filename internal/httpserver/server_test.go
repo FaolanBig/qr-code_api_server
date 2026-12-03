@@ -419,8 +419,14 @@ func TestCopyrightFooter(t *testing.T) {
 		if !strings.Contains(response.Body.String(), `class="site-footer"`) {
 			t.Fatal("copyright footer is missing")
 		}
-		if !strings.Contains(response.Body.String(), "© 2026 Carl Öttinger") {
+		if !strings.Contains(response.Body.String(), "Copyright © 2026 Carl Öttinger") {
 			t.Fatal("configured copyright text is missing")
+		}
+		if !strings.Contains(response.Body.String(), "https://github.com/FaolanBig/qr-code_api_server") {
+			t.Fatal("GitHub repository link is missing")
+		}
+		if !strings.Contains(response.Body.String(), "AGPL-3.0 license") {
+			t.Fatal("license notice is missing")
 		}
 	})
 
