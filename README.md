@@ -166,7 +166,7 @@ Successful responses contain the generated PNG inside the JSON response:
 }
 ```
 
-For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.5.0-hardened-rc.md](docs/releases/v2.5.0-hardened-rc.md). A detailed repository security review is available in [SECURITY-REVIEW.md](SECURITY-REVIEW.md).
+For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.5.0-hardened-rc.md](docs/releases/v2.5.0-hardened-rc.md). A detailed repository security review is available in [SECURITY-REVIEW_v2.5.0-hardened-rc.md](reports/security/SECURITY-REVIEW_v2.5.0-hardened-rc.md).
 
 ## Configuration
 
@@ -244,7 +244,7 @@ docs/releases/              Historical release notes
 tests/                      Additional HTTP and integration test assets
 workato/                    Workato SDK-format connector
 compose.yaml                Hardened Docker Compose deployment
-SECURITY-REVIEW.md          Security findings, remediations, and residual requirements
+reports/security/           Security review reports
 Dockerfile                  Multi-stage, non-root container image
 LICENSE                     MIT license
 ```
