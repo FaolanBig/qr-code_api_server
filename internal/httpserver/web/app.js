@@ -178,6 +178,33 @@
       input.type = allDay ? "date" : "datetime-local";
       input.value = "";
     });
+    updateCalendarRangeConstraints();
+  }
+
+  function updateCalendarRangeConstraints() {
+    const allDay = fieldsHost.querySelector('[name="all_day"]')?.checked;
+    if (allDay === undefined) return;
+
+    const start = fieldsHost.querySelector('[name="start"]');
+    const end = fieldsHost.querySelector('[name="end"]');
+    if (!start || !end) return;
+
+    end.min = start.value || "";
+    start.oninput = () => {
+      end.min = start.value || "";
+      if (end.value && start.value && end.value <= start.value) {
+        end.setCustomValidity("Ends must be after Starts");
+      } else {
+        end.setCustomValidity("");
+      }
+    };
+    end.oninput = () => {
+      if (end.value && start.value && end.value <= start.value) {
+        end.setCustomValidity("Ends must be after Starts");
+      } else {
+        end.setCustomValidity("");
+      }
+    };
   }
 
   function setupGeolocationControls() {
@@ -259,6 +286,10 @@
       if (control.type === "checkbox") values[control.name] = control.checked;
       else if (control.value !== "") {
         if (control.type === "number") values[control.name] = Number(control.value);
+        else if (activeType === "calendar" && (control.name === "start" || control.name === "end") && control.type === "datetime-local") {
+          const date = new Date(control.value);
+          values[control.name] = Number.isNaN(date.getTime()) ? control.value : date.toISOString();
+        }
         else values[control.name] = control.value;
       }
     });
@@ -284,6 +315,11 @@
       }
     }
 
+    if (activeType === "calendar") {
+      const start = fieldsHost.querySelector('[name="start"]')?.value;
+      const end = fieldsHost.querySelector('[name="end"]')?.value;
+      if (start && end && end <= start) return "Ends must be after Starts";
+    }
     if (activeType === "vcard") {
       const first = fieldsHost.querySelector('[name="first_name"]')?.value.trim();
       const last = fieldsHost.querySelector('[name="last_name"]')?.value.trim();
@@ -424,7 +460,7 @@
 
     const missing = missingRequiredField();
     if (missing) {
-      if (manual) setStatus(`${missing} is required`, "error");
+      if (manual) setStatus(missing === "Ends must be after Starts" ? missing : `${missing} is required`, "error");
       return;
     }
 

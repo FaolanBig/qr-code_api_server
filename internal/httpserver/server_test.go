@@ -60,6 +60,8 @@ func TestHostedWebsite(t *testing.T) {
 		{"/app.js", "application/javascript; charset=utf-8", "Batch inputs changed — press Generate QR code"},
 		{"/app.js", "application/javascript; charset=utf-8", "Use my current location"},
 		{"/app.js", "application/javascript; charset=utf-8", "openstreetmap.org/export/embed.html"},
+		{"/app.js", "application/javascript; charset=utf-8", "Ends must be after Starts"},
+		{"/app.js", "application/javascript; charset=utf-8", "date.toISOString()"},
 	}
 
 	for _, test := range tests {
@@ -571,6 +573,50 @@ func TestURLEndpoint(t *testing.T) {
 		if !strings.Contains(body, expected) {
 			t.Errorf("response missing %q", expected)
 		}
+	}
+}
+
+func TestCalendarEndpointValidation(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		wantStatus int
+		wantText   string
+	}{
+		{
+			name:       "valid RFC3339 range",
+			body:       `{"title":"Review","start":"2026-12-01T09:30:00Z","end":"2026-12-01T10:30:00Z","size":256,"recovery":"medium"}`,
+			wantStatus: http.StatusOK,
+			wantText:   "data:image/png;base64",
+		},
+		{
+			name:       "end before start",
+			body:       `{"title":"Review","start":"2026-12-01T10:30:00Z","end":"2026-12-01T09:30:00Z"}`,
+			wantStatus: http.StatusBadRequest,
+			wantText:   "end must be after start",
+		},
+		{
+			name:       "end equal to start",
+			body:       `{"title":"Review","start":"2026-12-01T10:30:00Z","end":"2026-12-01T10:30:00Z"}`,
+			wantStatus: http.StatusBadRequest,
+			wantText:   "end must be after start",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/qr/calendar", strings.NewReader(test.body))
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("X-API-Key", "test-api-key-123456")
+			response := httptest.NewRecorder()
+			testHandler().ServeHTTP(response, request)
+			if response.Code != test.wantStatus {
+				t.Fatalf("got status %d, want %d: %s", response.Code, test.wantStatus, response.Body.String())
+			}
+			if !strings.Contains(response.Body.String(), test.wantText) {
+				t.Fatalf("response missing %q: %s", test.wantText, response.Body.String())
+			}
+		})
 	}
 }
 
