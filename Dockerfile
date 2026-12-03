@@ -12,7 +12,8 @@ RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -mod=vendor -trimpath -ldflags="-s 
 FROM scratch
 
 LABEL org.opencontainers.image.title="QR Code API Server" \
-      org.opencontainers.image.version="v2.5.0-hardened-rc"
+      org.opencontainers.image.version="v2.5.0-hardened" \
+      org.opencontainers.image.source="https://github.com/FaolanBig/qr-code_api_server"
 
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /out/qrcode-api /app/qrcode-api

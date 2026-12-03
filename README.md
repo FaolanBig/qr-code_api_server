@@ -1,4 +1,4 @@
-# QR Code API Server — v2.5.0-hardened-rc
+# QR Code API Server — v2.5.0-hardened
 
 A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, supports optional API-key protection, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
 
@@ -20,7 +20,7 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Configurable fixed-window rate limiting with independent limits for every IP address
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
 - Kubernetes Deployment, Service, ConfigMap, and Secret example
-- Small, non-root container with a basic shell and `curl`
+- Scratch-based, non-root container with no shell or package manager
 - Public OpenAPI 3.1 specification at `/openapi.yaml`
 - Sleek interactive QR-code web studio hosted alongside the API at `/` and publicly available at [Big QR Studio](https://qr-studio.bigvault.cloud/)
 - Embeddable QR-code generator for cross-origin iframe integrations at `/` or `/embed`
@@ -82,11 +82,11 @@ curl --fail --request POST http://localhost:8080/api/v1/qr/url \
 ### Docker
 
 ```bash
-docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
+docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 docker run --rm --name qr-code-api \
   --publish 8080:8080 \
   --env API_KEY="$(openssl rand -base64 32)" \
-  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
+  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 
 curl --fail http://localhost:8080/healthz
 ```
@@ -99,7 +99,7 @@ docker run --rm --name qr-code-api \
   --env API_KEY="$(openssl rand -base64 32)" \
   --env WEBSITE_LOGO_PATH="/app/custom-logo.png" \
   --mount type=bind,source="$(pwd)/custom-logo.png",target=/app/custom-logo.png,readonly \
-  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
+  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 ```
 
 ### Docker Compose
@@ -166,7 +166,7 @@ Successful responses contain the generated PNG inside the JSON response:
 }
 ```
 
-For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.5.0-hardened-rc.md](docs/releases/v2.5.0-hardened-rc.md). A detailed repository security review is available in [SECURITY-REVIEW_v2.5.0-hardened-rc.md](reports/security/SECURITY-REVIEW_v2.5.0-hardened-rc.md).
+For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Stable release notes are available in [docs/releases/v2.5.0-hardened.md](docs/releases/v2.5.0-hardened.md). A detailed stable-release security review is available in [SECURITY-REVIEW_v2.5.0-hardened.md](reports/security/SECURITY-REVIEW_v2.5.0-hardened.md). Historical release-candidate documents remain in [docs/releases/v2.5.0-hardened-rc.md](docs/releases/v2.5.0-hardened-rc.md) and [SECURITY-REVIEW_v2.5.0-hardened-rc.md](reports/security/SECURITY-REVIEW_v2.5.0-hardened-rc.md).
 
 ## Configuration
 
@@ -211,7 +211,7 @@ kubectl apply -f deploy/kubernetes/service.yaml
 Or build and deploy the image, then use Kustomize:
 
 ```bash
-docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
+docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 kubectl apply -k deploy/kubernetes
 ```
 

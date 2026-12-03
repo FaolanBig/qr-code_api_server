@@ -5,7 +5,7 @@
 Pull:
 
 ```bash
-docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
+docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 ```
 
 Run:
@@ -15,7 +15,7 @@ docker run --rm \
   --name qr-code-api \
   --publish 127.0.0.1:8080:8080 \
   --env API_KEY="$(openssl rand -base64 32)" \
-  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
+  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 ```
 
 The container image:
@@ -70,7 +70,7 @@ kubectl apply -k deploy/kubernetes
 The example Deployment references:
 
 ```text
-ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc
+ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 ```
 
 Use a versioned release tag or, preferably, an approved `ghcr.io/faolanbig/qr-code-api-server@sha256:<digest>` image reference. Replace the example version tag after verifying the published image signature and provenance.
@@ -83,7 +83,7 @@ The server validates the fallback PNG and fails startup if it is missing or inva
 
 Set `WEBSITE_LOGO_PATH` to an optional separate PNG path to replace the website header mark and browser tab favicon. It does not affect logos inserted into QR codes. Mount or bake the PNG at that path; the server validates it at startup and fails if it is missing or invalid.
 
-For a read-only container, mount a writable `/tmp` only if needed. Logo decoding does not write logo files or temporary data.
+The included Kubernetes manifest mounts a size-limited 16 MiB `emptyDir` at `/tmp` for XLSX and other temporary parsing files. Logo decoding does not write logo files or temporary data.
 
 ## Network security
 
