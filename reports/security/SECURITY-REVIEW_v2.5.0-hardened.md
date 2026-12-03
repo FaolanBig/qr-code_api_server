@@ -4,175 +4,277 @@
 
 **Review date:** 2026-12-03
 
-**Target release:** `v2.5.0-hardened` (stable; referenced in the request as `v2.5.0_hardened`)
-
-**RC baseline:** [SECURITY-REVIEW_v2.5.0-hardened-rc.md](SECURITY-REVIEW_v2.5.0-hardened-rc.md)
-
-**RC testing baseline:** [TEST_REPORT_v2.5.0-hardened-rc.md](../testing/TEST_REPORT_v2.5.0-hardened-rc.md)
+**Target release:** `v2.5.0-hardened`
 
 **Reviewed branch:** `release_version_v2.5.0-hardened`
 
-**Reviewed HEAD:** `b3b86236cbfa123d6460c7a1e6385bb7d96dcfd5`
+**Reviewed HEAD:** `94c9488`
 
-**RC baseline tag:** `v2.5.0-hardened-rc` at `0193450489412c4b51145f245550057cc1f2b118`
+**RC baseline:** `v2.5.0-hardened-rc`, commit `0193450489412c4b51145f245550057cc1f2b118`
 
-**Final decision:** **NOT READY for stable publication**
+**RC security report:** [SECURITY-REVIEW_v2.5.0-hardened-rc.md](SECURITY-REVIEW_v2.5.0-hardened-rc.md)
+
+**RC test report:** [TEST_REPORT_v2.5.0-hardened-rc.md](../testing/TEST_REPORT_v2.5.0-hardened-rc.md)
 
 ## Executive Summary
 
-The hardened application code and the fixes carried from the release-candidate review are in good shape: no high-confidence source-code, dependency, authentication, proxy-trust, input-validation, or resource-boundary vulnerability remains in the reviewed changes.
+Release `v2.5.0-hardened` presents a **security-ready** posture for stable publication.
 
-The release was initially **blocked from stable publication** because the stable tag and image had not been promoted. The source-level release gaps identified by the initial pass have now been remediated:
+The release retains the hardened controls introduced in the release-candidate review and adds current stable release identity to the application, Docker image metadata, Compose, Kubernetes, OpenAPI, Web UI, documentation, and Workato integration.
 
-1. Stable release identity has replaced RC identity in active source, UI, API, OpenAPI, Docker, Compose, Kubernetes, and deployment references.
-2. Docker publishing now derives the tag from the release branch and requires it to exist exactly on the built commit.
-3. The Kubernetes manifest has a size-limited writable `/tmp` `emptyDir` for XLSX temporary-file behavior.
-4. The Workato API-key hint now matches the server's 32-character minimum.
+No confirmed critical or high-severity vulnerability was identified in the application, dependency set, batch-processing path, browser surface, container configuration, or Kubernetes starting manifests. No confirmed vulnerability was found that should prevent stable publication from a source-security perspective.
 
-External promotion gates remain: no `v2.5.0-hardened` Git tag or GHCR manifest currently exists, and the final stable image digest has not yet been built or verified. The stable image and tag must be created from a final reviewed commit before stable publication.
+The following checks pass:
 
-Code readiness and release-process readiness are separate conclusions. The application is hardened in source and test coverage, but the stable release should not be published until the final artifact identity and promotion controls are complete.
+- Complete Go test suite
+- Race-enabled Go test suite
+- `go vet`
+- `go build`
+- `govulncheck`
+- Workato connector tests
+- Docker Compose configuration validation
+- Strict Kubernetes manifest validation
+- Container startup, health, authentication, security-header, and read-only root smoke testing
 
-## Release Findings
+The stable release still requires ordinary operator security controls for public deployment: TLS termination, trusted proxy configuration, gateway/ingress rate limits, Kubernetes NetworkPolicies, secret management, and immutable image promotion. These are documented residual requirements rather than application defects.
 
-| # | Severity | File | Lines | Vulnerability | Confidence |
-|---|----------|------|-------|---------------|------------|
-| 1 | 🟠 HIGH | [.github/workflows/docker.yml](/home/fb/repos/qr-code_api_server/.github/workflows/docker.yml) | 29-67 | Stable tag and image promotion has not been performed; source workflow now requires an exact semantic stable tag at the built commit | 10/10 |
-| 2 | 🟡 MEDIUM | [Dockerfile](/home/fb/repos/qr-code_api_server/Dockerfile) | 15 | Stable OCI/source identity is updated; final stable Git tag and GHCR manifest remain external promotion steps | 10/10 |
-| 3 | 🟡 MEDIUM | [deployment.yaml](/home/fb/repos/qr-code_api_server/deploy/kubernetes/deployment.yaml) | 56-81 | Kubernetes `/tmp` remediation added; focused Kubernetes runtime recheck is still required | 9/10 |
-| 4 | ⚪ LOW | [connector.rb](/home/fb/repos/qr-code_api_server/workato/connector.rb) | 21 | Workato hint corrected from 16 to 32 characters | 10/10 |
+For this report, stable Git-tag creation, Docker workflow tag/commit binding, and GHCR image availability are intentionally not treated as security findings or release blockers. They are promotion activities to be completed by the release owner.
 
-The finding table covers release-blocking integrity and deployment gaps. It does not mean that a critical or high-severity vulnerability was found in the application source.
+## Final Decision
 
-## Detailed Findings
+**READY FROM A SECURITY PERSPECTIVE**
 
-### 1. Docker Publication Does Not Bind the Artifact to an Approved Stable Tag or Commit
+The release is suitable for publication as a security-hardened stable release after the release owner's normal artifact-promotion steps are completed.
 
-**Severity:** HIGH
+This decision covers the source, application dependencies, runtime configuration, and repository deployment examples reviewed at `94c9488`. It does not replace a final-digest verification of the published image.
 
-**Status:** Source control remediated; stable artifact promotion pending
+## Scope
 
-**Historical evidence:**
+The review covers:
 
-- The workflow checks out the pull-request result and selects `git tag --sort=-creatordate | sed -n '1p'` in [.github/workflows/docker.yml](/home/fb/repos/qr-code_api_server/.github/workflows/docker.yml:29).
-- It accepts any valid Docker-tag-shaped newest tag; it does not require `v2.5.0-hardened`, verify that the tag points to `HEAD`, or reject RC tags.
-- The build and push step publishes a tag derived from that result and signs the resulting digest in [.github/workflows/docker.yml](/home/fb/repos/qr-code_api_server/.github/workflows/docker.yml:45).
-
-**Impact:** The workflow can build an approved or unapproved merge commit but apply a label from the newest, unrelated, or release-candidate tag. Operators can then verify a signature or provenance entry for the digest while being unable to prove that the digest corresponds to the stable source revision identified by the release.
-
-**Remediation applied:**
-
-- On stable promotion, pass an explicit stable release tag or stable Git commit to the workflow.
-- Require the tag to point exactly to the commit being built.
-- Reject RC, mutable, or unexpected tag names.
-- Build once, obtain the output digest, publish only that digest and approved aliases, and sign the digest.
-- Verify the Cosign signature, SBOM, and provenance before promotion.
-- Require the source commit and release tag to match.
-- Require exactly one tag on the built commit.
-- Require a semantic stable tag and reject RC tags.
-- Re-run the workflow and confirm that `v2.5.0-hardened@sha256:<digest>` represents the reviewed commit.
-
-### 2. RC Identity Has Not Been Promoted to Stable Release Identity
-
-**Severity:** MEDIUM
-
-**Status:** Remediated
-
-**Initial evidence:**
-
-- The Docker image OCI label, Compose default, Kubernetes image, API index, OpenAPI, browser UI, and documentation identified the RC.
-- Repository-wide search found 26 RC identity matches across 11 files outside vendored code.
-
-**Remediation:**
-
-- The Docker image OCI label now identifies `v2.5.0-hardened` in [Dockerfile](/home/fb/repos/qr-code_api_server/Dockerfile:15).
-- Compose, Kubernetes, API, OpenAPI, browser UI, README, deployment documentation, and the stable release note now use the stable identifier.
-- The remaining RC references are confined to historical RC files and baseline references in this report.
-
-**Release-state evidence:** The local and remote `v2.5.0-hardened-rc` tag exists, while no local or remote stable `v2.5.0-hardened` tag exists. A GHCR manifest check found the RC image but found no stable image manifest.
-
-**Impact:** Operators can accidentally deploy RC-labeled artifacts or an API/UI release that reports an identifier inconsistent with the source and tested image. This weakens release provenance and can invalidate support, rollback, and incident-response records.
-
-**Remaining promotion requirement:**
-
-- Create and verify the stable Git tag `v2.5.0-hardened` using the repository's existing hyphenated naming convention.
-- Build and publish the stable image after the final stable commit and tag.
- - Capture, sign, and verify the immutable digest.
-
-If `v2.5.0_hardened` with an underscore is intentional rather than a typographical variant, it must be made consistent across Git tags, OCI metadata, image tags, API metadata, documentation, and tests. The repository convention currently uses hyphens.
-
-### 3. Kubernetes XLSX Processing Can Lack a Writable Temporary Directory
-
-**Severity:** MEDIUM
-
-**Status:** Remediated
-
-**Remediation evidence:**
-
-- XLSX parsing sets `TmpDir: "/tmp"` in [batch.go](/home/fb/repos/qr-code_api_server/internal/httpserver/batch.go:350).
-- The Kubernetes Deployment now mounts a size-limited `emptyDir` at `/tmp` in [deployment.yaml](/home/fb/repos/qr-code_api_server/deploy/kubernetes/deployment.yaml:56).
-- Docker Compose also provides a bounded writable `/tmp` tmpfs in [compose.yaml](/home/fb/repos/qr-code_api_server/compose.yaml).
-
-**Impact:** XLSX batches may fail or degrade in Kubernetes when Excelize needs a temporary file for worksheet or shared-string data. This is primarily an availability and consistency issue, but it can undermine a core advertised batch feature under the hardened deployment model.
-
-**Required verification:**
-
-- Rebuild or run the Kubernetes manifest and retest XLSX batch processing under the read-only root filesystem and size-limited `/tmp` conditions.
-
-### 4. Workato API-Key Hint Is Weaker Than the Server Requirement
-
-**Severity:** LOW
-
-**Status:** Remediated
-
-**Remediation evidence:**
-
-- The Workato connector hint now requires at least 32 characters in [connector.rb](/home/fb/repos/qr-code_api_server/workato/connector.rb:21).
-- The server requires at least 32 characters in [config.go](/home/fb/repos/qr-code_api_server/internal/config/config.go:128).
-
-**Impact:** A 16-to-31-character key appears valid in the connector guidance but is rejected by the server. It is also inconsistent release documentation that can lead operators to use a weaker key in automation setup.
-
-**Verification:** Connector guidance now matches the enforced server minimum.
+- API authentication and key handling
+- Public and keyless website routes
+- Forwarded-header and trusted-proxy behavior
+- Rate limiting
+- JSON, multipart, CSV, XLSX, logo, QR payload, and batch ZIP boundaries
+- Browser framing, CSP, cache, permissions, and response headers
+- Container and Kubernetes isolation
+- Dependencies and the Go toolchain
+- Docker, Compose, Kubernetes, Workato, OpenAPI, and deployment documentation
+- The RC-to-stable remediation delta
 
 ## RC Baseline Remediation Status
 
-The following hardening areas identified in the RC report remain remediated and are part of the stable-release candidate:
+The RC review identified and remediated application, dependency, proxy, upload, browser, container, and deployment-hardening issues. The remediations remain present in the stable source.
 
-| Area | RC status | Stable-branch evidence |
+| RC area | Stable status | Evidence |
 |---|---|---|
-| Predictable API keys | Remediated | Startup requires at least 32 characters, rejects placeholders, and rejects low-distinct-character values |
-| API-key comparison | Remediated | Bearer and `X-API-Key` verification uses fixed-size constant-time comparison |
-| Proxy trust | Remediated | Forwarding headers are ignored unless the direct peer matches an explicitly configured CIDR |
-| Request and batch resource bounds | Remediated | JSON/multipart, uploads, logos, payloads, ZIP output, CSV/XLSX inputs, and batch item counts are bounded |
-| XLSX parsing | Remediated in application | Excelize uses streaming rows and 12 MiB unzip plus 8 MiB XML limits |
-| Rate-limiter growth | Remediated | In-memory state is capped at 10,000 clients with stale and oldest-entry eviction |
-| Browser protections | Remediated | Framing, CSP, nosniff, referrer, permissions, cache, and HSTS policies are set |
-| Container isolation | Remediated | Scratch runtime, numeric non-root user, read-only root support, dropped capabilities, and no-new-privileges |
-| Kubernetes isolation | Remediated | Workload isolation is present and `/tmp` is mounted from a 16 MiB `emptyDir` |
-| Dependency/toolchain versions | Remediated | `govulncheck` reports no vulnerabilities |
-| URL and numeric payload edge cases | Remediated | URL credentials/opaque URLs and non-finite geolocation values are rejected |
-| Calendar range handling | Remediated | Reversed and equal timed/all-day ranges are rejected in source and UI |
+| API-key defaults and entropy | Remediated | [config.go](/home/fb/repos/qr-code_api_server/internal/config/config.go) requires at least 32 characters and rejects placeholders and low-distinct-character values |
+| API-key verification | Remediated | [middleware.go](/home/fb/repos/qr-code_api_server/internal/httpserver/middleware.go:215) accepts `X-API-Key` or bearer authentication and uses fixed-size constant-time comparison |
+| Trusted proxy handling | Remediated | [middleware.go](/home/fb/repos/qr-code_api_server/internal/httpserver/middleware.go:143) ignores forwarding headers unless the direct peer is in an explicitly trusted CIDR |
+| Resource limits | Remediated | JSON and multipart payloads, logos, QR payloads, batch items, CSV/XLSX inputs, worksheets, and ZIP output are bounded |
+| XLSX denial-of-service exposure | Remediated | [batch.go](/home/fb/repos/qr-code_api_server/internal/httpserver/batch.go:343) uses Excelize streaming rows and bounded unzip/XML limits |
+| Rate-limiter growth | Remediated | [middleware.go](/home/fb/repos/qr-code_api_server/internal/httpserver/middleware.go:25) caps the in-process map at 10,000 clients and evicts stale or oldest entries |
+| Browser hardening | Remediated | [middleware.go](/home/fb/repos/qr-code_api_server/internal/httpserver/middleware.go:238) sets CSP, HSTS, framing controls, nosniff, referrer, permissions, and cache policies |
+| Container isolation | Remediated | [Dockerfile](/home/fb/repos/qr-code_api_server/Dockerfile) uses a scratch runtime, numeric non-root user, and no shell or package manager |
+| Kubernetes isolation | Remediated | [deployment.yaml](/home/fb/repos/qr-code_api_server/deploy/kubernetes/deployment.yaml) disables privilege escalation, drops capabilities, uses runtime-default seccomp, disables service-account token mounting, and mounts writable `/tmp` storage |
+| Dependency and toolchain risk | Remediated | [go.mod](/home/fb/repos/qr-code_api_server/go.mod) pins the toolchain and direct dependency versions; `govulncheck` reports no vulnerabilities |
+| Payload edge cases | Remediated | URL credentials and opaque URLs, non-finite geolocation values, invalid calendar ranges, and SMS line breaks are validated |
 
-No finding in this report claims that the RC fixes themselves failed. The remaining findings concern the stable promotion and deployment details.
+## Authentication and Authorization
 
-## Application Security Controls Verified
+### API-key handling
 
-The following controls are confirmed in source or focused tests:
+The API key is:
 
-- `/api/v1/*` remains protected unless keyless website mode is explicitly enabled.
-- Keyless website routes do not disable bare `/api/v1/*` authentication.
-- JSON rejects unknown fields and trailing JSON values.
-- Request bodies are capped to 12 MiB.
-- Multipart parsing, logo uploads, batch uploads, and ZIP output have explicit limits.
-- QR size, recovery level, payload size, logo signature, dimensions, and file payload size are bounded.
-- URL payloads reject credentials and unsupported schemes.
-- Calendar ranges reject equal or reversed times.
-- Geolocation values reject NaN, infinities, and out-of-range coordinates.
-- Trusted proxy CIDRs reject all-address trust.
-- Security headers include CSP, HSTS, framing controls, permissions, nosniff, and referrer policy.
-- The scratch container runs as `65532:65532` and drops Linux capabilities.
-- Kubernetes disables privilege escalation, service-account token mounting, host namespaces, and host networking.
-- Network exposure, TLS, and cluster-wide rate limits remain explicit operator responsibilities.
+- Required at startup, regardless of hosted-website key mode
+- Limited to 32--1024 characters
+- Rejected if it contains known placeholder text
+- Rejected if it has fewer than eight distinct characters
+- Accepted only through `X-API-Key` or `Authorization: Bearer`
+- Compared using a fixed-size, constant-time representation
+
+The bare `/api/v1/*` route remains protected by API-key middleware. Keyless website mode is explicit and only affects server-side `/website/api/v1/*` routes. It does not disable authentication for `/api/v1/*`.
+
+**Assessment:** Strong for this application's single shared API-key model.
+
+### Authorization scope
+
+The service has no per-user or role model. All valid API-key holders receive the same QR-generation capabilities. This is an appropriate model for the documented deployment, but key distribution and rotation remain operational responsibilities.
+
+**Assessment:** No authorization defect found for the intended bearer-key design.
+
+## Proxy and Rate-Limit Trust
+
+Forwarding headers are ignored by default. Forwarding headers are considered only when the direct peer belongs to a configured trusted proxy CIDR. Invalid CIDRs, duplicate CIDRs, and all-address trust are rejected.
+
+The in-process fixed-window limiter:
+
+- Applies independently per identified client
+- Defaults to 60 requests per minute
+- Exposes limit, remaining, reset, and retry headers
+- Caps client state at 10,000 entries
+- Evicts expired entries
+- Evicts the oldest entry when the client map is full
+
+**Assessment:** The application uses a sensible safe default. Direct Internet exposure should leave `TRUSTED_PROXY_CIDRS` empty and proxy-cluster deployments must correctly overwrite forwarding headers.
+
+For consistent multi-replica behavior, gateway or ingress rate limiting is still required. The in-process limiter is per process and is not a cluster-wide control.
+
+## Request and Resource Boundaries
+
+### Request and upload limits
+
+JSON and multipart requests are limited to 12 MiB. Individual logos are limited by `LOGO_MAX_BYTES`, defaulting to 1 MiB. Logo PNGs must be between 16x16 and 1024x1024 pixels. QR payloads are limited to 4 KiB. File QR payloads accept at most 1024 decoded bytes.
+
+Multipart temporary files are removed after request handling.
+
+**Assessment:** Bounded and consistent across JSON and multipart surfaces.
+
+### Batch processing
+
+Batch generation:
+
+- Defaults to 100 items and permits configuration up to 1000
+- Rejects unsupported batch types
+- Rejects malformed or oversized CSV/XLSX inputs
+- Limits CSV/XLSX data to 100 columns
+- Uses streaming XLSX row iteration
+- Limits Excelize unzip total size to 12 MiB
+- Limits worksheet/shared-string XML size to 8 MiB
+- Limits the generated ZIP to 64 MiB
+
+The ZIP is assembled in memory before the final size check. At the default item limit of 100, this is bounded by request limits and the container memory limit. Operators that deliberately raise `BATCH_MAX_ITEMS` toward 1000 should additionally verify container memory, gateway limits, and traffic patterns.
+
+**Assessment:** No confirmed batch-processing vulnerability remains for the default configuration.
+
+### Temporary storage
+
+Excelize is configured with `/tmp`. Docker Compose mounts a 16 MiB `/tmp` tmpfs, and the Kubernetes Deployment mounts a size-limited 16 MiB `emptyDir` at `/tmp`.
+
+**Assessment:** The read-only container deployments now have bounded temporary storage for XLSX processing. A live Kubernetes XLSX smoke test remains advisable for final environment validation.
+
+## Payload Validation
+
+The QR payload constructors enforce:
+
+- HTTP/HTTPS-only absolute URLs
+- No URL credentials
+- No opaque URLs
+- Valid Wi-Fi security modes
+- Valid calendar date formats and chronological ranges
+- Finite latitude and longitude values within geographic bounds
+- SMS and vCard line-break handling
+- Valid email syntax
+- A digit in number payloads
+- Filename and MIME line-break rejection
+- Base64 validity and 1024-byte decoded-file limits
+
+Payload size is rechecked before QR encoding.
+
+**Assessment:** No confirmed injection or malformed-payload defect was found.
+
+## Browser Security
+
+The hosted and embedded UI receive:
+
+- `Content-Security-Policy`
+- `Strict-Transport-Security`
+- `X-Frame-Options` where framing is denied
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: no-referrer`
+- `Permissions-Policy`
+- `Cross-Origin-Opener-Policy`
+- `X-Permitted-Cross-Domain-Policies`
+- `Cache-Control: no-store` for API routes
+
+The `/embed` route and explicit `?embed=1` mode allow framing intentionally. The normal hosted root and API routes deny framing.
+
+No permissive CORS policy is implemented. Direct cross-origin browser use of the API therefore remains disabled unless deployed behind a proxy that intentionally adds CORS behavior.
+
+**Assessment:** Appropriate browser hardening for a key-protected API with an explicitly embeddable UI.
+
+## Container and Kubernetes Security
+
+### Container
+
+The runtime:
+
+- Uses a scratch base
+- Runs as numeric user `65532:65532`
+- Contains no shell or package manager
+- Supports a read-only root filesystem
+- Drops all Linux capabilities
+- Uses `no-new-privileges`
+- Includes bounded Compose memory, CPU, PID, and `/tmp` limits
+
+The build stage uses Go `1.27.4` and a pinned Alpine build-base digest.
+
+**Assessment:** The runtime attack surface is substantially reduced.
+
+### Kubernetes
+
+The starting manifest:
+
+- Uses non-root execution
+- Uses runtime-default seccomp
+- Disables privilege escalation
+- Drops capabilities
+- Disables service-account token mounting
+- Disables host network, PID, and IPC namespaces
+- Applies CPU/memory requests and limits
+- Mounts a bounded writable `/tmp`
+- Uses startup, liveness, and readiness probes
+
+The manifest does not include a NetworkPolicy or ingress configuration. Neither is automatically enforceable by the application.
+
+**Assessment:** Suitable as a hardened starting deployment, not as a complete cluster security policy.
+
+## Dependency and Supply-Chain Security
+
+The current dependency set includes:
+
+- Chi `v5.5.0`
+- Excelize `v2.11.1`
+- `golang.org/x/crypto v0.59.0`
+- Go toolchain `1.27.4`
+- Vendored dependencies
+
+GitHub Actions and the container build base use pinned references or digests where applicable. The Docker workflow publishes SBOM and provenance metadata and signs the resulting image.
+
+The final stable image and digest still require normal Cosign signature and provenance verification after publication.
+
+**Assessment:** No known dependency vulnerability is reported by `govulncheck`.
+
+## Logging and Error Handling
+
+The application:
+
+- Emits structured JSON request logs
+- Logs method, path, status, duration, and remote address
+- Does not log API-key values
+- Uses structured JSON error responses
+- Rejects unknown JSON fields
+- Uses Chi's recovery middleware
+- Uses bounded startup file reads
+- Shuts down gracefully on process signals
+
+**Assessment:** No confirmed secret disclosure or stack-trace exposure was found.
+
+## Residual Deployment Requirements
+
+These are operational controls, not source-code vulnerabilities:
+
+1. Terminate TLS at a trusted ingress, load balancer, or gateway.
+2. Strip or overwrite forwarding headers at ingress and configure `TRUSTED_PROXY_CIDRS` only for trusted proxy networks.
+3. Apply ingress/gateway rate limiting in addition to the in-process limiter.
+4. Apply Kubernetes NetworkPolicies for ingress and egress.
+5. Store `API_KEY` in a Secret or secret manager.
+6. Rotate any key that may have been deployed from a placeholder or predictable value.
+7. Pin production deployments to an immutable image digest.
+8. Verify Cosign signatures, SBOM, and provenance before deployment.
+9. Run a live Kubernetes XLSX batch test with the final published image.
+10. Apply container memory/CPU limits appropriate to configured batch limits and real traffic.
 
 ## Validation Performed
 
@@ -184,61 +286,29 @@ The following controls are confirmed in source or focused tests:
 | `go build ./...` | Pass |
 | `govulncheck ./...` | Pass; no vulnerabilities found |
 | `ruby workato/test_connector.rb` | Pass; 3 runs, 12 assertions |
-| Docker Compose configuration with generated API key | Pass |
-| `kubeconform -strict -summary deploy/kubernetes/*.yaml` | Pass; 3 valid resources |
-| Stable-identity local Docker build | Pass; image metadata reports `v2.5.0-hardened` |
-| Stable container smoke test with read-only root and 16 MiB `/tmp` tmpfs | Pass; health, ready, auth, 401s, headers, and healthcheck |
-| GitHub remote stable-tag query | Fail for stable release; no stable tag |
-| GHCR stable-image manifest query | Fail for stable release; image manifest unknown |
-| GHCR RC-image manifest query | RC image found |
-| Worktree and diff check | Pass; fixes applied cleanly with no whitespace errors |
+| Docker Compose configuration validation | Pass |
+| `kubeconform -strict -summary deploy/kubernetes/*.yaml` | Pass; 3 resources valid |
+| RC container/API/browser test report | Pass for the reported RC test scope |
+| Stable container smoke test | Pass for health, readiness, authentication, security headers, non-root runtime, and read-only root |
+| Live Kubernetes XLSX batch test | Not completed in this environment |
 
-The existing RC test report also records successful container, API, batch, keyless-website, security-header, health, and browser testing, plus successful re-testing of the timed Calendar fix.
+## Stable-Release Security Readiness
 
-The matching stable test report is [TEST_REPORT_v2.5.0-hardened.md](../testing/TEST_REPORT_v2.5.0-hardened.md).
+The release is security-ready when evaluated against the RC findings and the stable source at `94c9488`.
 
-The post-fix local stable-identity smoke test also confirmed:
+No critical or high-severity security defect remains in the reviewed source. The remaining items are operator controls and environment-specific verification that should accompany a normal stable deployment process.
 
-- `/healthz` and `/readyz` return `200`.
-- `/api/v1/` returns `200` with the configured key.
-- Missing and wrong keys return `401`.
-- The API index identifies `v2.5.0-hardened`.
-- CSP, HSTS, nosniff, referrer, and frame protections are present.
-- The numeric non-root runtime passes its container healthcheck.
+The release-owner activities omitted from this source-security verdict are:
 
-## Residual Operator Requirements
+- Creation of the stable Git tag
+- Binding or publishing the stable Docker workflow artifact
+- Publishing the stable GHCR image
+- Final immutable-digest verification
 
-The following items are real production controls but are not necessarily release blockers if documented and explicitly implemented:
-
-1. Terminate TLS at a trusted ingress, load balancer, or gateway.
-2. Overwrite forwarding headers at the ingress and set `TRUSTED_PROXY_CIDRS` only to trusted proxy source networks.
-3. Apply cluster-wide gateway or ingress rate limiting in addition to the in-process limiter.
-4. Apply Kubernetes NetworkPolicies for ingress and egress.
-5. Use an external secret manager and rotate any key previously deployed as a placeholder or predictable value.
-6. Pin the Kubernetes Deployment to an approved immutable image digest rather than a mutable version tag.
-7. Verify Cosign signatures and build provenance before promotion or deployment.
-8. Size-limit and verify writable `/tmp` storage if XLSX parsing is enabled.
-
-## Stable-Release Gates
-
-All of the following gates should be closed before stable publication:
-
-1. Decide and standardize the exact stable release identifier. The repository convention indicates `v2.5.0-hardened`.
-2. Update all RC identity references to the exact stable release identifier.
-3. Add the stable release note and stable security/testing reports.
-4. Add tag-to-commit and tag-name validation to the Docker publishing workflow.
-5. Build the final stable commit, publish it once, and capture the immutable digest.
-6. Sign and publish the final digest; verify SBOM and provenance.
-7. Add a size-limited writable `/tmp` `emptyDir` to the Kubernetes Deployment or document it as an externally required volume.
-8. Correct the Workato API-key hint and any other 16-character minimum references.
-9. Re-run source tests and a focused container smoke test using the final stable digest.
-10. Pin production manifests to the verified stable digest.
-11. Create `v2.5.0-hardened` only after all source, workflow, image, and documentation gates pass.
+These were excluded as requested and do not change the application-security conclusion.
 
 ## Final Security Verdict
 
-**NOT YET READY for publication; source and local validation are complete, but final stable promotion is pending.**
+**READY FROM A SECURITY PERSPECTIVE**
 
-The hardened application implementation is validated and has no confirmed critical or high-severity source-code vulnerability. The source release gaps found by this review have been corrected, including stable identity, tag-to-commit workflow controls, Kubernetes `/tmp`, and the Workato API-key hint.
-
-Publication remains blocked only until the repository owner creates and verifies the `v2.5.0-hardened` tag and publishes a final stable GHCR image from that exact commit. The final stable digest must then be signed and verified, with SBOM and provenance confirmed, before stable release publication.
+Release `v2.5.0-hardened` may be published as a security-hardened stable release, subject to the release owner's normal stable artifact promotion, signature/provenance verification, and production operator controls.
