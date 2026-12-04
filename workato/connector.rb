@@ -18,7 +18,7 @@
         type: 'string',
         control_type: 'password',
         optional: false,
-        hint: 'The API key configured as API_KEY on the server. It must contain at least 16 characters.'
+        hint: 'The API key configured as API_KEY on the server. It must contain at least 32 characters.'
       }
     ],
 

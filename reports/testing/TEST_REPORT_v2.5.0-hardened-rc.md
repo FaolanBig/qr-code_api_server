@@ -2,9 +2,17 @@
 
 **Test date:** 2026-12-03
 
+**Calendar fix recheck date:** 2026-12-03
+
 **Target image:** `ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened-rc`
 
 **Resolved image digest:** `sha256:502ae537b5a78d0c3ac99cf55fa525245235c322c52fe77161a2eaf20cd24b9d`
+
+**Fixed source commit:** `ebf774f9c99d66df736e4b2d12a4e3c78e5f2e4e`
+
+**Local fixed-image test tag:** `qr-code-api-server:calendar-fixed-local`
+
+**Local fixed-image ID:** `sha256:d2fe94b90a4c634273c43ec931a257b5c2139ce45be6038d8e634e25825b07cd`
 
 **Docker:** Docker 29.10.1
 
@@ -18,11 +26,9 @@
 
 ## Executive Summary
 
-The release image deployed and ran successfully in a read-only, non-root, capability-dropped container configuration. The API, batch processing, authentication, keyless website mode, all ten QR types, logo handling, security headers, health/readiness endpoints, and the Web UI passed local testing.
+The original release image deployed and ran successfully in a read-only, non-root, capability-dropped container configuration. The API, batch processing, authentication, keyless website mode, all ten QR types, logo handling, security headers, health/readiness endpoints, and the Web UI passed local testing.
 
-One Web UI defect was found:
-
-- **Timed Calendar events do not work from the Event form.** The form uses `datetime-local` values, but the backend expects RFC3339 values. A timed event submitted by the Web UI therefore returns `400` with `start must use RFC3339 format`. All-day Calendar events and the timed Calendar API contract work correctly.
+The initial test found one Web UI defect: timed Calendar events were submitted as `datetime-local` values instead of RFC3339 values. The source fix at commit `ebf774f9c99d66df736e4b2d12a4e3c78e5f2e4e` was rebuilt and retested. The Calendar defect is now resolved.
 
 No other application, API, batch, Docker, or Web UI defect was found.
 
@@ -181,8 +187,8 @@ A separate container was run with a limit of 2 requests per minute.
 | Text form | Pass |
 | vCard form | Pass |
 | Wi-Fi form | Pass |
-| Timed Event form | **Fail: 400 due missing timezone/RFC3339 format** |
-| All-day Event form | Pass |
+| Timed Event form | **Pass: `datetime-local` values converted to RFC3339** |
+| All-day Event form | **Pass** |
 | Email form | Pass |
 | SMS form | Pass |
 | Number form | Pass |
@@ -199,43 +205,57 @@ A separate container was run with a limit of 2 requests per minute.
 | Desktop overflow navigation | Pass |
 | Mobile navigation and no page-level horizontal overflow | Pass |
 
-## Finding Details
+## Calendar Fix Recheck
 
-### 1. Timed Event form sends `datetime-local` values instead of RFC3339
+### 1. Timed Event form `datetime-local` conversion
 
-**Severity:** Medium
+**Status:** Resolved
 
-**Affected surfaces:**
+**Fix location:** [`collectValues()`](../../internal/httpserver/web/app.js:281) converts timed `start` and `end` values with `new Date(...).toISOString()`. The Event form still uses browser-native `datetime-local` controls, while the API receives RFC3339 values.
 
-- Web UI Event form
-- [`app.js`](../../internal/httpserver/web/app.js)
-- [`payload.go`](../../internal/qrcode/payload.go)
+**Web UI recheck:**
 
-**Reproduction:**
+- Timed Event generated successfully with HTTP `200`.
+- The browser request contained RFC3339 values:
 
-1. Open the Web UI.
-2. Select **Event**.
-3. Leave **All-day event** unchecked.
-4. Enter a start and end value using the `datetime-local` controls.
-5. Click **Generate QR code**.
+  ```json
+  {
+    "start": "2026-12-10T08:30:00.000Z",
+    "end": "2026-12-10T09:30:00.000Z",
+    "all_day": false
+  }
+  ```
 
-**Actual result:**
+- All-day Event generated successfully with HTTP `200`.
+- All-day start and end values remained `YYYY-MM-DD` values:
 
-The UI sends values such as `2026-12-10T09:30` to the API. The API expects RFC3339 values such as `2026-12-10T09:30:00Z` and responds:
+  ```json
+  {
+    "start": "2026-12-24",
+    "end": "2026-12-25",
+    "all_day": true
+  }
+  ```
 
-```json
-{"error":{"code":"Bad Request","message":"start must use RFC3339 format"}}
-```
+- A reversed timed range was blocked before submission with `Ends must be after Starts`.
+- A reversed or equal range cannot be submitted to the API through the affected form.
 
-**Expected result:**
+**Direct API recheck:**
 
-A timed Event form should either normalize `datetime-local` values to RFC3339 with a timezone or expose a timezone-aware timed-event control. The value must remain valid for [`CalendarPayload`](../../internal/qrcode/payload.go).
+| Case | Result |
+|---|---|
+| Valid timed JSON Calendar | Pass: HTTP `200` |
+| Reversed timed JSON range | Pass: HTTP `400`, `end must be after start` |
+| Equal timed JSON range | Pass: HTTP `400`, `end must be after start` |
+| Valid all-day JSON Calendar | Pass: HTTP `200` |
+| Reversed all-day JSON range | Pass: HTTP `400`, `end must be after start` |
+| Equal all-day JSON range | Pass: HTTP `400`, `end must be after start` |
+| Timed multipart Calendar | Pass: HTTP `200` |
+| All-day multipart Calendar | Pass: HTTP `200` |
+| Timed batch Calendar | Pass: ZIP with PNG and manifest |
+| All-day batch Calendar | Pass: ZIP with PNG and manifest |
 
-**Verified unaffected behavior:**
-
-- All-day event values in `YYYY-MM-DD` format generated successfully.
-- Direct API timed-calendar requests using RFC3339 values generated successfully.
-- Direct and multipart timed-calendar batch requests generated successfully.
+The fixed container was deployed from a local rebuild with an image ID of `sha256:d2fe94b90a4c634273c43ec931a257b5c2139ce45be6038d8e634e25825b07cd`. It ran with a read-only root filesystem and Docker health status `healthy`.
 
 ## Repository Test Run
 
@@ -258,4 +278,4 @@ The reported test output was `ok` for all four packages.
 
 ## Conclusion
 
-The image works locally across the API, batch processing, keyless website mode, Docker health/security configuration, and the Web UI. Only the timed Event form's `datetime-local` to RFC3339 conversion is defective. The API itself accepts correctly formatted timed Calendar requests, and all-day Event creation works from the UI.
+The original image works locally across the API, batch processing, keyless website mode, Docker health/security configuration, and the Web UI. The Calendar fix was rebuilt locally and retested successfully across timed and all-day Web UI, JSON, multipart, and batch flows. No remaining affected-sector defect was found.
