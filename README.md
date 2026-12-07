@@ -1,4 +1,4 @@
-# QR Code API Server — v2.2.0
+# QR Code API Server — v2.5.0-hardened
 
 A production-oriented HTTP service written in Go that converts structured information into QR codes. The API is versioned at `/api/v1`, supports optional API-key protection, and returns PNG QR codes directly in JSON as both Base64 and a data URI.
 
@@ -11,23 +11,28 @@ A production-oriented HTTP service written in Go that converts structured inform
 - Plain text QR codes
 - Small-file payload QR codes for embeddable data URIs
 - Number QR codes
-- Email, SMS, and geolocation QR codes as useful additional types
+- Email, SMS, and geolocation QR codes as useful additional types, including browser-based location shortcuts and a map preview
 - Optional custom PNG logos or a server-configured fallback logo at the QR center
+- Optional custom PNG website logo in the header and browser tab
+- Batch generation requires an explicit Generate QR code action and does not create preview requests while editing batch inputs
+- Security-hardened API key handling, trusted proxy configuration, bounded resource processing, immutable container dependencies, and hardened runtime isolation
 - API-key protection for `/api/v1/*` via `X-API-Key` or `Authorization: Bearer`, with configurable key entry in the hosted website
 - Configurable fixed-window rate limiting with independent limits for every IP address
 - JSON validation, structured errors, request logging, security headers, and graceful shutdown
 - Kubernetes Deployment, Service, ConfigMap, and Secret example
-- Small, non-root container with a basic shell and `curl`
+- Scratch-based, non-root container with no shell or package manager
 - Public OpenAPI 3.1 specification at `/openapi.yaml`
 - Sleek interactive QR-code web studio hosted alongside the API at `/` and publicly available at [Big QR Studio](https://qr-studio.bigvault.cloud/)
 - Embeddable QR-code generator for cross-origin iframe integrations at `/` or `/embed`
+- Clickable, keyboard-accessible QR previews that copy PNG images to the clipboard
+- Responsive QR type navigation that keeps available types visible and moves overflow types into a compact menu
 
 ## Quick start
 
 ### Local Go
 
 ```bash
-export API_KEY="replace-with-at-least-16-random-characters"
+export API_KEY="$(openssl rand -base64 32)"
 go run ./cmd/server
 ```
 
@@ -67,7 +72,7 @@ Create a URL QR code:
 ```bash
 curl --fail --request POST http://localhost:8080/api/v1/qr/url \
   --header 'Content-Type: application/json' \
-  --header 'X-API-Key: replace-with-at-least-16-random-characters' \
+  --header "X-API-Key: ${API_KEY}" \
   --data '{"url":"https://example.com","size":256,"recovery":"medium"}' \
   | jq -r '.qr_code.data_uri' \
   | sed 's/^data:image\/png;base64,//' \
@@ -77,13 +82,24 @@ curl --fail --request POST http://localhost:8080/api/v1/qr/url \
 ### Docker
 
 ```bash
-docker pull ghcr.io/faolanbig/qr-code-api-server:latest
+docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 docker run --rm --name qr-code-api \
   --publish 8080:8080 \
-  --env API_KEY="replace-with-at-least-16-random-characters" \
-  ghcr.io/faolanbig/qr-code-api-server:latest
+  --env API_KEY="$(openssl rand -base64 32)" \
+  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 
 curl --fail http://localhost:8080/healthz
+```
+
+To use a separate website header and browser-tab logo:
+
+```bash
+docker run --rm --name qr-code-api \
+  --publish 8080:8080 \
+  --env API_KEY="$(openssl rand -base64 32)" \
+  --env WEBSITE_LOGO_PATH="/app/custom-logo.png" \
+  --mount type=bind,source="$(pwd)/custom-logo.png",target=/app/custom-logo.png,readonly \
+  ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 ```
 
 ### Docker Compose
@@ -92,7 +108,7 @@ Copy `.env.example` to `.env`, replace the placeholder API key, and start the se
 
 ```bash
 cp .env.example .env
-# Edit .env and replace API_KEY=replace-with-a-random-secret
+# Edit .env and set API_KEY to the output of: openssl rand -base64 32
 docker compose pull
 docker compose up -d
 docker compose ps
@@ -105,11 +121,11 @@ Stop and remove the service with:
 docker compose down
 ```
 
-The Compose configuration runs `ghcr.io/faolanbig/qr-code-api-server:latest` read-only with dropped capabilities. The runtime uses Debian 12 slim, while the build stage uses Go Alpine; the container runs as a non-root user, includes `/bin/sh` and `curl`, and has a built-in Docker health check.
+The Compose configuration runs a versioned image read-only with dropped capabilities and resource limits. The runtime uses a minimal scratch image, while the build stage uses the pinned Go 1.27.4 Alpine image; the container runs as a non-root numeric user and exposes health endpoints to the orchestrator.
 
 ## API overview
 
-The bare `/api/v1/*` API always requires a valid API key. `API_KEY_ENABLED=true` makes the hosted web interface collect an API key and call `/api/v1/*`; `API_KEY_ENABLED=false` hides the key field and lets the website use a server-side website route, while `/api/v1/*` remains protected. `API_KEY` is always required and must contain at least 16 characters. The public endpoints are `/`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
+The bare `/api/v1/*` API always requires a valid API key. `API_KEY_ENABLED=true` makes the hosted web interface collect an API key and call `/api/v1/*`; `API_KEY_ENABLED=false` hides the key field and lets the website use a server-side website route, while `/api/v1/*` remains protected. `API_KEY` is always required and must contain at least 32 characters and must not be a known placeholder or low-entropy value. Public application endpoints include `/`, `/embed`, `/healthz`, `/readyz`, and `/openapi.yaml`; `/openapi.yaml` contains the complete machine-readable API specification.
 
 ```text
 POST /api/v1/qr/url
@@ -150,14 +166,15 @@ Successful responses contain the generated PNG inside the JSON response:
 }
 ```
 
-For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Release notes are available in [docs/releases/v2.2.0.md](docs/releases/v2.2.0.md).
+For complete request and response documentation, see [API documentation](docs/api.md) or retrieve the machine-readable [OpenAPI specification](docs/openapi.yaml) through `/openapi.yaml`. Stable release notes are available in [docs/releases/v2.5.0-hardened.md](docs/releases/v2.5.0-hardened.md). A detailed stable-release security review is available in [SECURITY-REVIEW_v2.5.0-hardened.md](reports/security/SECURITY-REVIEW_v2.5.0-hardened.md). Historical release-candidate documents remain in [docs/releases/v2.5.0-hardened-rc.md](docs/releases/v2.5.0-hardened-rc.md) and [SECURITY-REVIEW_v2.5.0-hardened-rc.md](reports/security/SECURITY-REVIEW_v2.5.0-hardened-rc.md).
 
 ## Configuration
 
 | Variable | Required | Default | Description |
 |---|---:|---|---|
 | `API_KEY_ENABLED` | No | `true` | Set to `false` to hide the key field and enable keyless website mode; does not disable `/api/v1` authentication |
-| `API_KEY` | Yes | none | API key; at least 16 characters |
+| `API_KEY` | Yes | none | Cryptographically random API key; at least 32 characters |
+| `TRUSTED_PROXY_CIDRS` | No | none | Comma-separated proxy CIDRs allowed to supply `X-Real-IP` or `X-Forwarded-For`; all-address trust is rejected |
 | `LISTEN_ADDRESS` | No | `:8080` | HTTP listen address; port-only values such as `8080` or `80` are accepted |
 | `READ_TIMEOUT` | No | `10s` | HTTP read timeout |
 | `WRITE_TIMEOUT` | No | `10s` | HTTP write timeout |
@@ -167,7 +184,9 @@ For complete request and response documentation, see [API documentation](docs/ap
 | `RATE_LIMIT_REQUESTS` | No | `60` | Maximum requests allowed per IP during each rate-limit window |
 | `RATE_LIMIT_WINDOW` | No | `1m` | Fixed rate-limit window duration |
 | `FALLBACK_LOGO_PATH` | No | `assets/fallback-logo.png` | PNG used when `show_logo=true` has no custom logo |
+| `WEBSITE_LOGO_PATH` | No | none | Optional separate PNG shown in the website header and browser tab; must be a valid PNG |
 | `LOGO_MAX_BYTES` | No | `1048576` | Maximum custom or fallback PNG size |
+| `BATCH_MAX_ITEMS` | No | `100` | Maximum number of QR codes generated in one batch request |
 | `OPENAPI_PATH` | No | `docs/openapi.yaml` | OpenAPI specification file served at `/openapi.yaml` |
 | `COPYRIGHT_ENABLED` | No | `true` | Set to `false` to hide the copyright footer |
 | `COPYRIGHT_TEXT` | No | `2026 Carl Öttinger` | Text displayed after the copyright symbol in the footer |
@@ -182,7 +201,7 @@ Create a Secret first rather than deploying the checked-in placeholder value:
 
 ```bash
 kubectl -n default create secret generic qr-code-api \
-  --from-literal=api-key="replace-with-a-cryptographically-random-key"
+  --from-literal=api-key="$(openssl rand -base64 32)"
 
 kubectl apply -f deploy/kubernetes/configmap.yaml
 kubectl apply -f deploy/kubernetes/deployment.yaml
@@ -192,11 +211,11 @@ kubectl apply -f deploy/kubernetes/service.yaml
 Or build and deploy the image, then use Kustomize:
 
 ```bash
-docker pull ghcr.io/faolanbig/qr-code-api-server:latest
+docker pull ghcr.io/faolanbig/qr-code-api-server:v2.5.0-hardened
 kubectl apply -k deploy/kubernetes
 ```
 
-Before production use, replace `secret.example.yaml` or omit it from `kustomization.yaml`, configure image registry credentials if needed, and use an ingress or gateway with TLS. See [deployment documentation](docs/deployment.md).
+Before production use, keep the API key in a Secret or secret manager, configure image registry credentials if needed, and use an ingress or gateway with TLS. See [deployment documentation](docs/deployment.md).
 
 ## Development
 
@@ -220,7 +239,12 @@ internal/qrcode/            Payload builders and PNG rendering
 internal/httpserver/web/    Embedded interactive web interface
 assets/                     Default and fallback image assets
 deploy/kubernetes/          Kubernetes manifests and Kustomize entry point
-docs/                       API and deployment documentation
+docs/                       API, deployment, OpenAPI, and release documentation
+docs/releases/              Historical release notes
+tests/                      Additional HTTP and integration test assets
+workato/                    Workato SDK-format connector
+compose.yaml                Hardened Docker Compose deployment
+reports/security/           Security review reports
 Dockerfile                  Multi-stage, non-root container image
 LICENSE                     MIT license
 ```
@@ -241,3 +265,4 @@ LICENSE                     MIT license
 - No built-in horizontal scaling state is required; generation is stateless.
 - Custom logos must be PNG images with dimensions between 16×16 and 1024×1024 pixels.
 - The configured fallback logo is loaded at startup and must be a valid PNG.
+- When `WEBSITE_LOGO_PATH` is set, it must point to a valid PNG with dimensions between 16×16 and 1024×1024 pixels.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -28,12 +29,15 @@ type Server struct {
 	apiKeyEnabled        bool
 	websiteAPIKeyEnabled bool
 	fallbackLogo         []byte
+	websiteLogo          []byte
 	logoMaxBytes         int
 	openAPISpec          []byte
 	copyrightText        string
 	copyrightEnabled     bool
 	logger               *slog.Logger
 	rateLimiter          *ipRateLimiter
+	batchMaxItems        int
+	trustedProxyNetworks []*net.IPNet
 }
 
 func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
@@ -49,6 +53,7 @@ func New(apiKey string, logger *slog.Logger, options ...ServerOption) *Server {
 		copyrightEnabled:     true,
 		logger:               logger,
 		rateLimiter:          newIPRateLimiter(60, time.Minute),
+		batchMaxItems:        100,
 	}
 	for _, option := range options {
 		option(server)
@@ -61,6 +66,12 @@ type ServerOption func(*Server)
 func WithFallbackLogo(data []byte) ServerOption {
 	return func(server *Server) {
 		server.fallbackLogo = data
+	}
+}
+
+func WithWebsiteLogo(data []byte) ServerOption {
+	return func(server *Server) {
+		server.websiteLogo = data
 	}
 }
 
@@ -90,6 +101,12 @@ func WithWebsiteAPIKeyEnabled(enabled bool) ServerOption {
 	}
 }
 
+func WithTrustedProxyCIDRs(cidrs []string) ServerOption {
+	return func(server *Server) {
+		server.trustedProxyNetworks = parseTrustedProxyCIDRs(cidrs)
+	}
+}
+
 func WithRateLimit(enabled bool, requests int, window time.Duration) ServerOption {
 	return func(server *Server) {
 		if enabled && requests > 0 && window > 0 {
@@ -97,6 +114,14 @@ func WithRateLimit(enabled bool, requests int, window time.Duration) ServerOptio
 			return
 		}
 		server.rateLimiter = nil
+	}
+}
+
+func WithBatchMaxItems(maxItems int) ServerOption {
+	return func(server *Server) {
+		if maxItems > 0 {
+			server.batchMaxItems = maxItems
+		}
 	}
 }
 
@@ -111,7 +136,7 @@ func WithCopyright(text string, enabled bool) ServerOption {
 
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP)
+	r.Use(trustedProxyMiddleware(s.trustedProxyNetworks))
 	r.Use(s.rateLimitMiddleware)
 	r.Use(middleware.RequestID)
 	r.Use(securityHeaders)
@@ -122,6 +147,7 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/embed", s.webIndex)
 	r.Get("/app.css", s.webStyles)
 	r.Get("/app.js", s.webScript)
+	r.Get("/site-logo.png", s.webLogo)
 	r.Get("/healthz", s.health)
 	r.Get("/readyz", s.ready)
 	r.Get("/openapi.yaml", s.openAPI)
@@ -139,6 +165,7 @@ func (s *Server) Handler() http.Handler {
 		r.Post("/qr/email", s.emailQR)
 		r.Post("/qr/sms", s.smsQR)
 		r.Post("/qr/geolocation", s.geolocationQR)
+		r.Post("/batch/{type}", s.batchQR)
 	})
 
 	if !s.websiteAPIKeyEnabled {
@@ -155,6 +182,7 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/qr/email", s.emailQR)
 			r.Post("/qr/sms", s.smsQR)
 			r.Post("/qr/geolocation", s.geolocationQR)
+			r.Post("/batch/{type}", s.batchQR)
 		})
 	}
 	return r
@@ -182,19 +210,20 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiIndex(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name":    "QR Code API",
-		"version": "v2.2.0",
+		"version": "v2.5.0-hardened",
 		"endpoints": []string{
 			"POST /api/v1/qr/url", "POST /api/v1/qr/vcard", "POST /api/v1/qr/wifi",
 			"POST /api/v1/qr/calendar", "POST /api/v1/qr/text", "POST /api/v1/qr/file",
 			"POST /api/v1/qr/number", "POST /api/v1/qr/email", "POST /api/v1/qr/sms",
 			"POST /api/v1/qr/geolocation",
+			"POST /api/v1/batch/{type}",
 		},
 	})
 }
 
-func decodeRequest(w http.ResponseWriter, r *http.Request, destination any) ([]byte, bool) {
+func decodeRequest(w http.ResponseWriter, r *http.Request, destination any, maxLogoBytes int) ([]byte, bool) {
 	if strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/form-data") {
-		return decodeMultipart(w, r, destination)
+		return decodeMultipart(w, r, destination, maxLogoBytes)
 	}
 	if !decodeJSON(w, r, destination) {
 		return nil, false
@@ -202,13 +231,14 @@ func decodeRequest(w http.ResponseWriter, r *http.Request, destination any) ([]b
 	return nil, true
 }
 
-func decodeMultipart(w http.ResponseWriter, r *http.Request, destination any) ([]byte, bool) {
+func decodeMultipart(w http.ResponseWriter, r *http.Request, destination any, maxLogoBytes int) ([]byte, bool) {
 	const bodyLimit = int64(maxRequestBytes)
 	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 	if err := r.ParseMultipartForm(bodyLimit); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid multipart request: "+err.Error())
 		return nil, false
 	}
+	defer r.MultipartForm.RemoveAll()
 
 	for name, values := range r.MultipartForm.Value {
 		if len(values) == 0 {
@@ -235,17 +265,23 @@ func decodeMultipart(w http.ResponseWriter, r *http.Request, destination any) ([
 			writeError(w, http.StatusBadRequest, "unable to open uploaded logo")
 			return nil, false
 		}
-		logo, err = io.ReadAll(io.LimitReader(file, 10*1024*1024+1))
+		logo, err = io.ReadAll(io.LimitReader(file, int64(maxLogoBytes)+1))
 		file.Close()
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "unable to read uploaded logo")
 			return nil, false
 		}
-		if len(logo) > 10*1024*1024 {
+		if len(logo) > maxLogoBytes {
 			writeError(w, http.StatusBadRequest, "logo exceeds maximum size")
 			return nil, false
 		}
 		break
+	}
+	for fieldName := range r.MultipartForm.File {
+		if fieldName != "logo" && fieldName != "logo_file" {
+			writeError(w, http.StatusBadRequest, "unknown multipart file: "+fieldName)
+			return nil, false
+		}
 	}
 	return logo, true
 }
@@ -372,7 +408,7 @@ func (s *Server) urlQR(w http.ResponseWriter, r *http.Request) {
 		Recovery string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -404,7 +440,7 @@ func (s *Server) vcardQR(w http.ResponseWriter, r *http.Request) {
 		Recovery     string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -432,7 +468,7 @@ func (s *Server) wifiQR(w http.ResponseWriter, r *http.Request) {
 		Recovery string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -463,7 +499,7 @@ func (s *Server) calendarQR(w http.ResponseWriter, r *http.Request) {
 		Recovery    string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -488,7 +524,7 @@ func (s *Server) textQR(w http.ResponseWriter, r *http.Request) {
 		Recovery string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -515,7 +551,7 @@ func (s *Server) fileQR(w http.ResponseWriter, r *http.Request) {
 		Recovery      string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -540,7 +576,7 @@ func (s *Server) numberQR(w http.ResponseWriter, r *http.Request) {
 		Recovery string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -567,7 +603,7 @@ func (s *Server) emailQR(w http.ResponseWriter, r *http.Request) {
 		Recovery string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -593,7 +629,7 @@ func (s *Server) smsQR(w http.ResponseWriter, r *http.Request) {
 		Recovery string `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}
@@ -620,7 +656,7 @@ func (s *Server) geolocationQR(w http.ResponseWriter, r *http.Request) {
 		Recovery  string  `json:"recovery"`
 		logoFields
 	}
-	multipartLogo, ok := decodeRequest(w, r, &body)
+	multipartLogo, ok := decodeRequest(w, r, &body, s.logoMaxBytes)
 	if !ok {
 		return
 	}

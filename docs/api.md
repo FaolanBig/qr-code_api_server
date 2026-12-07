@@ -18,7 +18,7 @@ or:
 Authorization: Bearer your-secret-api-key
 ```
 
-`API_KEY` is always required and must contain at least 16 characters. Authentication failures return `401 Unauthorized`:
+`API_KEY` is always required and must contain at least 32 characters. It must not be a placeholder or low-entropy value. Authentication failures return `401 Unauthorized`:
 
 ```json
 {
@@ -118,7 +118,7 @@ Multipart request:
 
 ```bash
 curl --fail --request POST http://localhost:8080/api/v1/qr/url \
-  --header 'X-API-Key: replace-with-at-least-16-random-characters' \
+  --header "X-API-Key: ${API_KEY}" \
   --form 'url=https://example.com' \
   --form 'show_logo=true' \
   --form 'size=256' \
@@ -136,6 +136,24 @@ To use the server fallback logo:
 ```
 
 When custom and fallback logos are both absent, `show_logo=true` returns `400 Bad Request`.
+
+## Batch processing
+
+`POST /api/v1/batch/{type}` accepts all supported QR types in place of `{type}` and returns a ZIP archive containing PNG files plus `manifest.csv`.
+
+For JSON requests, send newline-separated values:
+
+```json
+{
+  "values": "https://example.com/one\nhttps://example.com/two",
+  "size": 256,
+  "recovery": "medium"
+}
+```
+
+For CSV or XLSX requests, upload `batch_file` as multipart form data. The first row is the header row and must use the existing JSON field names (`url`, `text`, `first_name`, `latitude`, etc.). The first worksheet is used for XLSX files. Unknown or missing required fields are reported in `manifest.csv`.
+
+Batch size defaults to 100 and is configurable with `BATCH_MAX_ITEMS`. Both JSON and multipart requests support the optional `size`, `recovery`, `show_logo`, `logo_png_base64`, and `logo_file` fields.
 
 ## URL
 
@@ -300,7 +318,7 @@ The service decodes and re-encodes the supplied value as a data URI. Decoded fil
 }
 ```
 
-Latitude must be -90 to 90. Longitude must be -180 to 180.
+Latitude must be -90 to 90. Longitude must be -180 to 180. In Big QR Studio, coordinates can be entered manually or filled by explicitly choosing **Use my current location**; browser geolocation permission is only requested after that button is used. A live OpenStreetMap preview appears when valid coordinates are present.
 
 ## Error responses
 

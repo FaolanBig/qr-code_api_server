@@ -7,6 +7,7 @@ metadata:
     app.kubernetes.io/name: qr-code-api
 data:
   LISTEN_ADDRESS: ":8080"
+  TRUSTED_PROXY_CIDRS: ""
   READ_TIMEOUT: "10s"
   WRITE_TIMEOUT: "10s"
   IDLE_TIMEOUT: "60s"
@@ -15,7 +16,9 @@ data:
   RATE_LIMIT_REQUESTS: "60"
   RATE_LIMIT_WINDOW: "1m"
   FALLBACK_LOGO_PATH: "/app/assets/fallback-logo.png"
+  WEBSITE_LOGO_PATH: ""
   LOGO_MAX_BYTES: "1048576"
+  BATCH_MAX_ITEMS: "100"
   OPENAPI_PATH: "/app/docs/openapi.yaml"
   API_KEY_ENABLED: "true"
   COPYRIGHT_ENABLED: "true"

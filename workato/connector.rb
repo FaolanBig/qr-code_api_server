@@ -18,7 +18,7 @@
         type: 'string',
         control_type: 'password',
         optional: false,
-        hint: 'The API key configured as API_KEY on the server. It must contain at least 16 characters.'
+        hint: 'The API key configured as API_KEY on the server. It must contain at least 32 characters.'
       }
     ],
 
@@ -31,7 +31,9 @@
 
     base_uri: lambda do |connection|
       base_url = connection['base_url'].to_s.strip
-      base_url = "https://#{base_url}" unless base_url.match?(%r{\Ahttps?://}i)
+      unless base_url.match?(%r{\Ahttps://}i)
+        raise 'API base URL must use HTTPS'
+      end
       base_url.sub(%r{/+\z}, '')
     end
   },

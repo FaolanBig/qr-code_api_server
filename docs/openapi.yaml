@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: QR Code API
-  version: "v2.2.0"
+  version: "v2.5.0-hardened"
   description: |
     Stateless API for generating PNG QR codes. API generation endpoints accept
     JSON or multipart/form-data, may optionally require an API key, and return the PNG directly
@@ -11,7 +11,6 @@ servers:
   - url: /
     description: API server base path
 security:
-  - {}
   - ApiKeyHeader: []
   - BearerAuth: []
 tags:
@@ -89,6 +88,74 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/QRSuccess"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/batch/{type}:
+    post:
+      tags: [QR Codes]
+      summary: Batch-create PNG QR codes
+      operationId: createBatchQR
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [url, vcard, wifi, calendar, text, file, number, email, sms, geolocation]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                values:
+                  type: string
+                  description: Newline-separated primary inputs.
+                items:
+                  type: array
+                  items:
+                    type: object
+                size:
+                  type: integer
+                  minimum: 128
+                  maximum: 2048
+                recovery:
+                  type: string
+                  enum: [low, medium, high, highest]
+                show_logo:
+                  type: boolean
+                logo_png_base64:
+                  type: string
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                values:
+                  type: string
+                batch_file:
+                  type: string
+                  format: binary
+                  description: CSV or XLSX file with field-name headers.
+                size:
+                  type: integer
+                recovery:
+                  type: string
+                show_logo:
+                  type: boolean
+                logo_file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: ZIP archive containing PNG QR codes and manifest.csv
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -288,7 +355,7 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: API key with at least 16 characters. Required for every /api/v1 endpoint; API_KEY_ENABLED=false only hides the key field from the hosted website.
+      description: Cryptographically random API key with at least 32 characters. Required for every /api/v1 endpoint; API_KEY_ENABLED=false only hides the key field from the hosted website.
     BearerAuth:
       type: http
       scheme: bearer
@@ -321,7 +388,7 @@ components:
           type: string
         version:
           type: string
-          enum: [v2.2.0]
+          enum: [v2.5.0-hardened]
         endpoints:
           type: array
           items:

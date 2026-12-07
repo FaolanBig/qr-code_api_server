@@ -1,6 +1,7 @@
 package qrcode
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -12,6 +13,9 @@ func TestURLPayload(t *testing.T) {
 	}
 	if _, err := URLPayload("ftp://example.com"); err == nil {
 		t.Fatal("expected unsupported URL scheme to fail")
+	}
+	if _, err := URLPayload("https://user:password@example.com"); err == nil {
+		t.Fatal("expected URL credentials to fail")
 	}
 }
 
@@ -49,6 +53,30 @@ func TestCalendarPayload(t *testing.T) {
 	}
 }
 
+func TestCalendarPayloadRejectsEndBeforeOrAtStart(t *testing.T) {
+	tests := []struct {
+		name    string
+		start   string
+		end     string
+		allDay  bool
+		wantErr string
+	}{
+		{"timed before", "2026-12-01T10:30:00Z", "2026-12-01T09:30:00Z", false, "end must be after start"},
+		{"timed equal", "2026-12-01T10:30:00Z", "2026-12-01T10:30:00Z", false, "end must be after start"},
+		{"all-day before", "2026-12-02", "2026-12-01", true, "end must be after start"},
+		{"all-day equal", "2026-12-02", "2026-12-02", true, "end must be after start"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := CalendarPayload("Review", "", "", test.start, test.end, "", test.allDay)
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("CalendarPayload() error = %v, want %q", err, test.wantErr)
+			}
+		})
+	}
+}
+
 func TestFileAndNumberPayload(t *testing.T) {
 	payload, err := FilePayload("hello.txt", "text/plain", "aGVsbG8=")
 	if err != nil {
@@ -82,5 +110,16 @@ func TestSuggestedTypePayloads(t *testing.T) {
 				t.Fatalf("payload = %q, %v", payload, err)
 			}
 		})
+	}
+}
+
+func TestFiniteGeolocationCoordinates(t *testing.T) {
+	for _, coordinates := range [][2]float64{
+		{math.NaN(), 0},
+		{0, math.Inf(1)},
+	} {
+		if _, err := GeolocationPayload(coordinates[0], coordinates[1], ""); err == nil {
+			t.Fatalf("expected non-finite coordinates to fail: %+v", coordinates)
+		}
 	}
 }

@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1020">
   <title>Big QR Studio</title>
-  <link rel="stylesheet" href="/app.css">
+  {{WEBSITE_FAVICON}}
+  <link rel="stylesheet" href="/app.css?v=20261202d">
 </head>
 <body data-api-key-enabled="{{API_KEY_ENABLED}}" data-embed="{{EMBED_ENABLED}}">
   <div class="ambient ambient-one"></div>
@@ -14,27 +15,29 @@
   <main class="app-shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <span></span><span></span><span></span><span></span>
-        </div>
+        {{WEBSITE_BRAND}}
         <div>
           <strong>Big QR Studio</strong>
-          <small>v2.2.0</small>
+          <small>v2.5.0-hardened</small>
         </div>
       </div>
 
       <nav class="type-nav" aria-label="QR code type">
         <p class="nav-label">CONTENT TYPE</p>
-        <button class="type-button active" data-type="url" type="button"><span class="type-icon">↗</span><span>Website</span></button>
-        <button class="type-button" data-type="text" type="button"><span class="type-icon">T</span><span>Text</span></button>
-        <button class="type-button" data-type="vcard" type="button"><span class="type-icon">◎</span><span>Contact</span></button>
-        <button class="type-button" data-type="wifi" type="button"><span class="type-icon">⌁</span><span>Wi-Fi</span></button>
-        <button class="type-button" data-type="calendar" type="button"><span class="type-icon">□</span><span>Event</span></button>
-        <button class="type-button" data-type="email" type="button"><span class="type-icon">@</span><span>Email</span></button>
-        <button class="type-button" data-type="sms" type="button"><span class="type-icon">•••</span><span>SMS</span></button>
-        <button class="type-button" data-type="number" type="button"><span class="type-icon">#</span><span>Number</span></button>
-        <button class="type-button" data-type="geolocation" type="button"><span class="type-icon">⌖</span><span>Location</span></button>
-        <button class="type-button" data-type="file" type="button"><span class="type-icon">⇧</span><span>Small file</span></button>
+        <button class="type-button active" data-type="url" type="button" aria-pressed="true"><span class="type-icon">↗</span><span>Website</span></button>
+        <button class="type-button" data-type="text" type="button" aria-pressed="false"><span class="type-icon">T</span><span>Text</span></button>
+        <button class="type-button" data-type="vcard" type="button" aria-pressed="false"><span class="type-icon">◎</span><span>Contact</span></button>
+        <button class="type-button" data-type="wifi" type="button" aria-pressed="false"><span class="type-icon">⌁</span><span>Wi-Fi</span></button>
+        <button class="type-button" data-type="calendar" type="button" aria-pressed="false"><span class="type-icon">□</span><span>Event</span></button>
+        <button class="type-button" data-type="email" type="button" aria-pressed="false"><span class="type-icon">@</span><span>Email</span></button>
+        <button class="type-button" data-type="sms" type="button" aria-pressed="false"><span class="type-icon">•••</span><span>SMS</span></button>
+        <button class="type-button" data-type="number" type="button" aria-pressed="false"><span class="type-icon">#</span><span>Number</span></button>
+        <button class="type-button" data-type="geolocation" type="button" aria-pressed="false"><span class="type-icon">⌖</span><span>Location</span></button>
+        <button class="type-button" data-type="file" type="button" aria-pressed="false"><span class="type-icon">⇧</span><span>Small file</span></button>
+        <label id="typeMenu" class="type-menu" aria-label="More QR code types" hidden>
+          <span class="sr-only">More QR code types</span>
+          <select id="typeSelect"></select>
+        </label>
       </nav>
 
       <div class="key-panel{{API_KEY_PANEL_CLASS}}">
@@ -64,7 +67,24 @@
 
       <div class="content-grid">
         <section class="editor-card">
+          <div class="mode-switch" role="tablist" aria-label="Generation mode">
+            <button id="singleModeButton" class="mode-button active" type="button" role="tab" aria-selected="true">Single</button>
+            <button id="batchModeButton" class="mode-button" type="button" role="tab" aria-selected="false">Batch</button>
+          </div>
+
           <div id="formFields" class="form-fields"></div>
+          <section id="batchFields" class="batch-fields hidden">
+            <label class="field">
+              <span>Paste multiple inputs <output id="batchLineCount">0 lines</output></span>
+              <textarea id="batchValues" placeholder="Enter one input per line"></textarea>
+              <small id="batchValueHint">For complex QR types, use CSV/XLSX with the API field names as column headers.</small>
+            </label>
+            <label class="upload batch-upload" for="batchFile">
+              <input id="batchFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+              <span class="upload-icon">⇧</span>
+              <span><strong id="batchFileName">Choose CSV or XLSX</strong><small>First row must contain field names; maximum is server-configured</small></span>
+            </label>
+          </section>
 
           <div class="customize-section">
             <div class="section-heading">
@@ -128,7 +148,7 @@
               <strong>Your QR code appears here</strong>
               <span>Add your content to get started</span>
             </div>
-            <img id="qrPreview" alt="Generated QR code preview" hidden>
+            <img id="qrPreview" alt="Generated QR code preview" title="Copy QR code to clipboard" role="button" tabindex="-1" aria-disabled="true" hidden>
             <div id="previewLoader" class="preview-loader" hidden><span></span></div>
           </div>
 
@@ -141,6 +161,6 @@
   </main>
 
 
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=20261202d" defer></script>
 </body>
 </html>
